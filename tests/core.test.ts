@@ -8,7 +8,7 @@ import { chooseNext } from '../src/station/station';
 import { locate } from '../src/audio/connect';
 import { toTracks } from '../src/providers/spotify';
 import type { Track } from '../src/library/types';
-import { SONGS, songLength, songLines } from '../src/audio/songs';
+import { SONGS, songLength, songLines } from './songs/songs.ts';
 
 const file = (theme: unknown, extra = {}) => JSON.stringify({ format: 'gatefold-theme', version: 1, name: 'Test', theme, ...extra });
 
@@ -60,13 +60,47 @@ describe('lyrics', () => {
   it('shares time between words', () => { const w = wordsOf({ t: 2, end: 6, text: 'hello there you' }); expect(w[0].t).toBe(2); expect(w[2].t + w[2].d).toBeLessThanOrEqual(6); });
   it('fits every built-in lyric inside its song, in order', () => { for (const s of SONGS) { let last = 0; for (const l of songLines(s)) for (const w of l.words ?? []) { expect(w.t).toBeGreaterThanOrEqual(last); expect(w.d).toBeGreaterThan(0); last = w.t; } expect(last).toBeLessThan(songLength(s)); } });
 });
-import { renderSong } from '../src/audio/synth';
-describe('built-in songs', () => {
+import { renderSong } from './songs/synth.ts';
+describe('test songs', () => {
   it.each(SONGS.map((s) => [s.title, s] as const))('%s renders clean audio', async (_, s) => {
     const { l, r } = await renderSong(s, 22050, async () => {});
     let peak = 0, energy = 0, bad = 0;
     for (const c of [l, r]) for (const v of c) { if (!Number.isFinite(v)) bad++; peak = Math.max(peak, Math.abs(v)); energy += v * v; }
     expect(bad).toBe(0); expect(peak).toBeLessThan(0.95); expect(Math.sqrt(energy / l.length / 2)).toBeGreaterThan(0.08); expect(Math.abs(l[l.length - 1])).toBeLessThan(0.01);
+  });
+});
+
+import { alike, cleanTitle, mainArtist, pickLyrics } from '../src/providers/lrclib';
+import { searchLyrics, statusOf } from '../src/lyrics/finder';
+import { withoutBuiltIn } from '../src/library/store';
+describe('finding lyrics', () => {
+  const t = { title: 'Clocks (Official Video)', artist: 'Coldplay', album: 'A Rush of Blood to the Head', duration: 307.6 }, r = (o: object) => ({ trackName: 'Clocks', artistName: 'Coldplay', duration: 308, syncedLyrics: '[00:01.00]Line', plainLyrics: 'Line', ...o });
+  const word = "lines:\n- text: Line\n  start_ms: 1000\n  words:\n  - text: Line\n    start_ms: 1000";
+  it('tidies names', () => {
+    expect(cleanTitle('03 - Song (feat. X) [Official Video]')).toBe('Song'); expect(cleanTitle('Song - 2011 Remaster')).toBe('Song'); expect(cleanTitle('Coldplay - Clocks', 'Coldplay')).toBe('Clocks');
+    expect(cleanTitle('Song (Live)')).toBe('Song (Live)'); expect(cleanTitle('Song - Acoustic')).toBe('Song - Acoustic'); expect(cleanTitle('99 Problems')).toBe('99 Problems'); expect(cleanTitle('(Official Video)')).toBe('(Official Video)');
+    expect(mainArtist('A, B & C')).toBe('A'); expect(mainArtist('Jay x Kay')).toBe('Jay'); expect(mainArtist('Max')).toBe('Max'); expect(alike('Beyoncé', 'beyonce')).toBe(1);
+  });
+  it('prefers word timing on a recording of the same length', () => {
+    expect(statusOf(pickLyrics([r({}), r({ hasWordSync: true, lyricsfile: word })], t)!)).toBe('word');
+    expect(statusOf(pickLyrics([r({}), r({ hasWordSync: true, lyricsfile: word, duration: 251 })], t)!)).toBe('line');
+  });
+  it('never uses timings from a different length', () => { const l = pickLyrics([r({ duration: 251 })], t)!; expect(l.synced).toBe(false); expect(l.lines[0].text).toBe('Line'); });
+  it('refuses the wrong song', () => {
+    expect(pickLyrics([r({ trackName: 'Yellow' }), r({ artistName: 'Someone Else' })], t)).toBeNull();
+    expect(pickLyrics([r({ duration: 300 })], { ...t, artist: 'Unknown artist' })).toBeNull(); expect(pickLyrics([r({})], { ...t, artist: 'Unknown artist' })).not.toBeNull();
+    expect(pickLyrics([r({ trackName: 'Clocks (Live)', duration: 330 })], t)).toBeNull();
+  });
+  it('recognises instrumentals', () => expect(statusOf(pickLyrics([r({ syncedLyrics: null, plainLyrics: null, instrumental: true })], t)!)).toBe('instrumental'));
+  it('finds songs by their words', () => {
+    const tr = { id: 'a', title: 'x', lyrics: parseLyrics("[00:01.00]Don't stop\n[00:05.00]me now") } as Track;
+    expect(searchLyrics('dont stop', [tr], {})[0].t).toBe(1); expect(searchLyrics('stop me', [tr], {})[0].t).toBe(1); expect(searchLyrics('op me', [tr], {})).toEqual([]);
+  });
+});
+describe('upgrading from 1.1', () => {
+  it('drops everything about the built-in songs and nothing else', () => {
+    const d = withoutBuiltIn({ playlists: [{ id: 'p', name: 'Mix', description: '', trackIds: ['demo:a', 'local:b'], createdAt: 1 }], liked: ['demo:a', 'local:b'], recent: [{ id: 'demo:a', at: 1 }, { id: 'audius:c', at: 2 }], plays: { 'demo:a': 3, 'local:b': 2 }, skips: { 'demo:a': 1 }, seconds: 9, searches: [], artistPhotos: {}, edits: {}, offsets: { 'demo:a': 1 }, looked: {}, hiddenDemo: true, demoSince: 5 } as never);
+    expect(d).toEqual({ playlists: [{ id: 'p', name: 'Mix', description: '', trackIds: ['local:b'], createdAt: 1 }], liked: ['local:b'], recent: [{ id: 'audius:c', at: 2 }], plays: { 'local:b': 2 }, skips: {}, seconds: 9, searches: [], artistPhotos: {}, edits: {}, offsets: {}, looked: {} });
   });
 });
 

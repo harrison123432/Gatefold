@@ -1,12 +1,12 @@
 name: Desktop app
-# Every push to these branches builds and tests the app. Pushing a version tag such as v1.1.0 also publishes a release.
+# Every push to main builds and tests the app. Pushing a version tag such as v1.1.0 also publishes a release.
 on:
   push:
-    branches: [main, desktop-app]
+    branches: [main]
     tags: ['v*.*.*']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -30,15 +30,17 @@ jobs:
           - { os: macos-latest, flag: --mac }
           - { os: ubuntu-latest, flag: --linux }
     runs-on: ${{ matrix.os }}
+    # Free Mac machines are often unavailable, so a Mac problem doesn't hold up the others.
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: npx electron-builder ${{ matrix.flag }} --publish ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
+      - run: npx electron-builder ${{ matrix.flag }} --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       # Installs quietly, then runs the whole desktop check against the installed app.
       - name: Install and test on Windows
@@ -62,4 +64,23 @@ jobs:
             release/*.dmg
             release/*.AppImage
             release/*.deb
+            release/*.zip
+            release/*.blockmap
+            release/latest*.yml
           if-no-files-found: error
+  # Runs only for a version tag, and only once the Windows app has been installed and tested.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: gatefold-*, path: files, merge-multiple: true }
+      - name: Publish the release
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test -f files/latest.yml
+          gh release create "$GITHUB_REF_NAME" files/* --title "Gatefold ${GITHUB_REF_NAME#v}" --notes-file RELEASE.md --verify-tag

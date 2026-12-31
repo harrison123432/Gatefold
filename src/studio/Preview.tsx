@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { Heart, House, Library, Pause, Search, SkipBack, SkipForward } from 'lucide-react';
 import { useCurrent } from '../audio/player';
-import { covers } from '../audio/covers';
+import { covers } from './covers';
 import { useVisible } from '../app/motion';
 import { Backdrop } from '../background/Backdrop';
 import type { Track } from '../library/types';

@@ -1,4 +1,4 @@
-import { Clock3, Download, Heart, House, Library, ListMusic, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Paintbrush, Plus, Search, Settings, type LucideIcon } from 'lucide-react';
+import { Clock3, Download, Heart, House, Library, ListMusic, Menu as MenuIcon, MicVocal, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Paintbrush, Plus, Search, Settings, type LucideIcon } from 'lucide-react';
 import { t, type TextKey } from '../app/i18n';
 import { useUi, type Screen } from '../app/ui';
 import { useLibrary } from '../library/store';
@@ -9,7 +9,7 @@ import { askNewPlaylist, SpotifyIcon } from './music';
 import { useLook } from './Player';
 import { closeDialog, openDialog } from '../app/ui';
 
-const NAV: [Screen, TextKey, LucideIcon][] = [['home', 'home', House], ['search', 'search', Search], ['library', 'library', Library], ['playlists', 'playlists', ListMusic], ['liked', 'liked', Heart], ['recent', 'recent', Clock3], ['offline', 'offline', Download]];
+const NAV: [Screen, TextKey, LucideIcon][] = [['home', 'home', House], ['search', 'search', Search], ['library', 'library', Library], ['lyrics', 'lyrics', MicVocal], ['playlists', 'playlists', ListMusic], ['liked', 'liked', Heart], ['recent', 'recent', Clock3], ['offline', 'offline', Download]];
 const NAV2: [Screen, TextKey, LucideIcon][] = [['studio', 'studio', Paintbrush], ['preferences', 'preferences', Settings]];
 const parent = (s: Screen): Screen => (s === 'album' || s === 'artist' ? 'library' : s === 'playlist' || s === 'mix' ? 'playlists' : s);
 
@@ -29,7 +29,7 @@ export function Sidebar() {
 }
 export function TabBar() {
   const screen = parent(useUi((s) => s.route.screen)), go = useUi((s) => s.go);
-  const more: Screen[] = ['spotify', 'playlists', 'liked', 'recent', 'offline', 'preferences'];
+  const more: Screen[] = ['spotify', 'lyrics', 'playlists', 'liked', 'recent', 'offline', 'preferences'];
   const main = [NAV[0], NAV[1], NAV[2], NAV2[0]];
   return <nav className="tabbar" aria-label="Main">
     {main.map(([id, key, I]) => <button key={id} aria-current={screen === id ? 'page' : undefined} aria-label={t(key)} onClick={() => go(id)}><I size={21} /><span>{id === 'studio' ? 'Studio' : id === 'library' ? t('library').split(' ').pop() : t(key)}</span></button>)}

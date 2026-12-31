@@ -11,14 +11,13 @@ export const defaults = {
   spreadArtists: true,
   shuffle: false,
   repeat: 'off' as 'off' | 'all' | 'one',
-  quality: 'high' as 'standard' | 'high',
   hardware: true,
   reducedMotion: 'system' as 'system' | 'on' | 'off',
   performance: 'balanced' as 'smooth' | 'balanced' | 'saver',
   renderScale: 100,
   pauseUnfocused: false,
   online: true,
-  autoLyrics: false,
+  findLyrics: true,
   /** The Client ID of the person's own Spotify developer app. It isn't a secret. */
   spotifyId: '',
   discordOn: false,
@@ -30,7 +29,7 @@ export const settingsData = (): Settings => { const s = useSettings.getState(); 
 
 const ALLOWED: Partial<Record<keyof Settings, readonly unknown[]>> = {
   language: ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'uk', 'ja'], startScreen: ['home', 'search', 'library', 'liked', 'studio'], startup: ['fresh', 'remember'], repeat: ['off', 'all', 'one'],
-  quality: ['standard', 'high'], reducedMotion: ['system', 'on', 'off'], performance: ['smooth', 'balanced', 'saver'],
+  reducedMotion: ['system', 'on', 'off'], performance: ['smooth', 'balanced', 'saver'],
 };
 const LIMITS: Partial<Record<keyof Settings, [number, number]>> = { startVolume: [0, 100], crossfade: [0, 12], renderScale: [40, 100] };
 export function restoreSettings(raw: unknown) {

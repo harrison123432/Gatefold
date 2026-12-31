@@ -1,4 +1,4 @@
-import { barLength, SONGS, songBars, songLength, songLines, type Song } from './songs';
+import { barLength, songBars, songLength, songLines, type Song } from './songs.ts';
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] };
@@ -163,24 +163,3 @@ export function toWav(b: Pcm): Blob {
 }
 
 /** Loudness outline for the waveform seek bar. */
-export function peaksOf(d: Float32Array, n = 180): number[] {
-  const size = Math.floor(d.length / n), out: number[] = [];
-  for (let i = 0; i < n; i++) { let s = 0; for (let j = i * size; j < (i + 1) * size; j += 8) s += d[j] * d[j]; out.push(Math.sqrt((s * 8) / size)); }
-  const max = Math.max(...out) || 1;
-  return out.map((v) => Math.round((v / max) * 100) / 100);
-}
-
-const cache = new Map<string, Promise<{ url: string; peaks: number[] }>>();
-export function demoAudio(id: string, rate: number) {
-  const key = `${id}@${rate}`;
-  let hit = cache.get(key);
-  if (!hit) {
-    const song = SONGS.find((s) => `demo:${s.id}` === id)!;
-    hit = renderSong(song, rate).then((b) => ({ url: URL.createObjectURL(toWav(b)), peaks: peaksOf(b.l) }));
-    hit.catch(() => cache.delete(key));
-    cache.set(key, hit);
-    // Keep only a few finished songs in memory.
-    if (cache.size > 5) { const old = cache.keys().next().value!; cache.get(old)!.then((x) => setTimeout(() => URL.revokeObjectURL(x.url), 180_000)).catch(() => {}); cache.delete(old); }
-  }
-  return hit;
-}

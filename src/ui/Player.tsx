@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, GripVertical, ListMusic, Expand, Loader2, Maximize2, MicVocal, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, Shrink, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Speaker, Volume1, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronDown, GripVertical, ListMusic, Expand, Loader2, Maximize2, MicVocal, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, Search, Shrink, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Speaker, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { useCurrent, usePlayer, useProgress } from '../audio/player';
 import { t as tr } from '../app/i18n';
@@ -14,7 +14,8 @@ import { LyricsEditor } from '../lyrics/LyricsEditor';
 import { lineAt } from '../lyrics/lrc';
 import { devices } from '../audio/connect';
 import { useSpotify, type Device } from '../providers/spotify';
-import { findLyrics } from '../providers/lrclib';
+import { lookUp, statusOf, wants } from '../lyrics/finder';
+import { desktop } from '../desktop/api';
 import { backgroundFor } from '../theme/schema';
 import { useTheme } from '../theme/store';
 import { canMini, toggleMini, useMini } from '../desktop/MiniPlayer';
@@ -105,7 +106,7 @@ export function Dock() {
     </div>
     <div className="dock-mid"><Transport /><Seek /></div>
     <div className="dock-end"><Speed /><Output />
-      <IconButton icon={MicVocal} label={tr('lyrics')} size={18} disabled={!track} onClick={() => open('lyrics')} />
+      <button type="button" className="lyr-btn" aria-label={tr('lyrics')} title={tr('lyrics')} disabled={!track} onClick={() => open('lyrics')}><MicVocal size={17} /><span>{tr('lyrics')}</span></button>
       <IconButton icon={ListMusic} label={tr('queue')} size={18} on={queueOpen} onClick={() => useUi.setState({ queueOpen: !queueOpen })} />
       {canMini && <MiniButton />}
       <Volume /><IconButton icon={Maximize2} label={tr('openPlayer')} size={17} disabled={!track} onClick={() => open('player')} /></div>
@@ -139,22 +140,24 @@ export function useCurrentLine(track?: Track): string {
   return useProgress((s) => (lyrics?.synced ? (lyrics.lines[lineAt(lyrics.lines, s.time - offset)]?.text ?? '') : ''));
 }
 function SongLyrics({ track, size }: { track: Track; size?: number }) {
-  const lyrics = useLyrics(track), style = useLook().lyrics, playing = usePlayer((s) => s.playing), auto = useSettings((s) => s.autoLyrics && s.online);
+  const lyrics = useLyrics(track), style = useLook().lyrics, playing = usePlayer((s) => s.playing), auto = useSettings((s) => s.findLyrics && s.online);
   const offset = useLibrary((s) => s.offsets[track.id]);
   // Re-check the line after seeking while paused.
   const tick = useProgress((s) => (playing ? 0 : s.time)) + (offset ?? 0);
   const [state, setState] = useState<'idle' | 'busy' | 'none'>('idle');
   const now = useCallback(() => songTime(track.id), [track.id]);
-  const look = useCallback(async (quiet: boolean) => {
-    setState('busy');
-    try { const l = await findLyrics(track); if (l) useLibrary.getState().setLyrics(track.id, l); setState(l ? 'idle' : 'none'); }
-    catch (e) { setState('idle'); if (!quiet) toast((e as Error).message, { bad: true }); }
-  }, [track]);
-  useEffect(() => { setState('idle'); if (!lyrics && auto && track.source !== 'demo' && track.source !== 'spotify') void look(true); }, [track.id]); // eslint-disable-line
-  const online = useSettings((s) => s.online);
-  if (track.source === 'spotify') return <Empty title="No lyrics for Spotify songs">Spotify doesn't let other apps show lyrics with its music. Your own files can have synced lyrics.</Empty>;
-  if (!lyrics?.lines.length) return <Empty title={track.source === 'demo' ? 'An instrumental' : state === 'busy' ? 'Looking for lyrics…' : state === 'none' ? 'No lyrics found online' : 'No lyrics yet'} action={<div className="toolbar centre">{online && track.source !== 'demo' && state !== 'busy' && <Button onClick={() => look(false)}>Find online</Button>}<Button kind="quiet" onClick={() => openDialog(<LyricsEditor track={track} />)}>Add lyrics</Button></div>} />;
-  return <LyricLines key={track.id} lyrics={lyrics} style={style} now={now} running={playing} tick={tick} size={size} onSeek={(t) => { usePlayer.getState().seek(t + (offset ?? 0) + 0.01); if (!usePlayer.getState().playing) usePlayer.getState().toggle(); }} />;
+  const online = useSettings((s) => s.online), kind = statusOf(lyrics);
+  useEffect(() => {
+    setState('idle');
+    if (!auto || !wants(track.id)) return;
+    let live = true; setState('busy');
+    lookUp(track).then((l) => live && setState(l ? 'idle' : 'none')).catch(() => live && setState('idle'));
+    return () => { live = false; };
+  }, [track.id]); // eslint-disable-line
+  if (track.source === 'spotify') return <Empty title="See the lyrics in Spotify" action={desktop && <Button icon={MicVocal} onClick={() => void desktop!.openSpotify().then((ok) => { if (!ok) toast("Spotify couldn't be opened.", { bad: true }); })}>Open Spotify</Button>}>Press the lyrics icon at the bottom of the Spotify window. Spotify doesn't let other apps show lyrics with its music, but songs from your own files get synced lyrics here.</Empty>;
+  const edit = (find: boolean) => { useLibrary.getState().keep(track); openDialog(<LyricsEditor track={track} find={find} />); };
+  if (kind === 'none' || kind === 'instrumental') return <Empty title={kind === 'instrumental' ? 'This one is an instrumental' : state === 'busy' ? 'Looking for lyrics…' : state === 'none' ? 'No lyrics found automatically' : 'No lyrics yet'} action={state !== 'busy' && <div className="toolbar centre">{online && <Button icon={Search} onClick={() => edit(true)}>Search for lyrics</Button>}<Button kind="quiet" onClick={() => edit(false)}>Add lyrics</Button></div>} />;
+  return <LyricLines key={track.id} lyrics={lyrics!} style={style} now={now} running={playing} tick={tick} size={size} onSeek={(t) => { usePlayer.getState().seek(t + (offset ?? 0) + 0.01); if (!usePlayer.getState().playing) usePlayer.getState().toggle(); }} />;
 }
 
 /** Full-screen player and lyrics, each with its own background. */

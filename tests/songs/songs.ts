@@ -1,10 +1,9 @@
-import type { LyricLine, Track } from '../library/types';
-import { syllables } from '../lyrics/lrc';
-import { covers } from './covers';
+import type { LyricLine } from '../../src/library/types.ts';
+import { syllables } from '../../src/lyrics/lrc.ts';
 
-/** Original songs, composed as data and performed by synth.ts, so the app has music without shipping recordings. */
+/** Original songs, composed as data and performed by synth.ts, so the tests have music without shipping recordings. */
 export interface Song {
-  id: string; title: string; artist: string; album: string; genre: string; year: number; no: number; cover: keyof typeof covers;
+  id: string; title: string; artist: string; album: string; genre: string; year: number; no: number; cover: string;
   bpm: number; root: number; minor: boolean; chords: number[]; kit: 'soft' | 'drive' | 'dust' | 'none'; tone: 'glass' | 'warm' | 'pluck' | 'wide'; seed: number;
   verses: string[][];
 }
@@ -67,10 +66,3 @@ export function songLines(s: Song): LyricLine[] {
   });
   return out;
 }
-
-const DAY = 864e5;
-export const demoTracks = (now: number): Track[] => SONGS.map((s, i) => ({
-  id: `demo:${s.id}`, source: 'demo', title: s.title, artist: s.artist, album: s.album, albumArtist: s.artist, genre: s.genre, trackNo: s.no, year: s.year,
-  duration: songLength(s), art: covers[s.cover], addedAt: now - (SONGS.length - i) * DAY, format: 'Built in',
-  lyrics: s.verses.length ? { synced: true, source: 'Written for Gatefold', lines: songLines(s) } : undefined,
-}));

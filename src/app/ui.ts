@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
 
-export type Screen = 'home' | 'search' | 'library' | 'playlists' | 'liked' | 'recent' | 'offline' | 'preferences' | 'studio' | 'album' | 'artist' | 'playlist' | 'mix' | 'spotify';
+export type Screen = 'home' | 'search' | 'library' | 'playlists' | 'liked' | 'recent' | 'offline' | 'preferences' | 'studio' | 'album' | 'artist' | 'playlist' | 'mix' | 'spotify' | 'lyrics';
 export interface Route { screen: Screen; arg?: string }
 interface Toast { id: number; text: string; bad?: boolean; action?: { label: string; run(): void } }
 interface UiState {
@@ -14,7 +14,7 @@ interface UiState {
   goBack(): void;
 }
 // claude.ai reserves some names after the #, so two screens use different words there.
-const SCREENS: Screen[] = ['home', 'search', 'library', 'playlists', 'liked', 'recent', 'offline', 'preferences', 'studio', 'spotify'];
+const SCREENS: Screen[] = ['home', 'search', 'library', 'playlists', 'liked', 'recent', 'offline', 'preferences', 'studio', 'spotify', 'lyrics'];
 export const screenFromHash = (): Screen | undefined => SCREENS.find((s) => s === location.hash.slice(1));
 
 export const useUi = create<UiState>((set, get) => ({

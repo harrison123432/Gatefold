@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
-import { demoTracks } from '../audio/songs';
 import { audiusStream } from '../providers/audius';
+import { plain } from '../providers/lrclib';
+import { parseLyrics } from '../lyrics/lrc';
 import { useSpotify } from '../providers/spotify';
 import { db, saveSoon } from './db';
 import { filePeaks, isAudio, isLrc, readTrack } from './importer';
@@ -9,12 +10,13 @@ import type { Album, Artist, Lyrics, Playlist, Track } from './types';
 
 interface UserData {
   playlists: Playlist[]; liked: string[]; recent: { id: string; at: number }[]; plays: Record<string, number>; skips: Record<string, number>; seconds: number; searches: string[];
-  artistPhotos: Record<string, string>; edits: Record<string, Lyrics>; offsets: Record<string, number>; hiddenDemo: boolean; demoSince: number;
+  artistPhotos: Record<string, string>; edits: Record<string, Lyrics>; offsets: Record<string, number>; /** When lyrics were last looked up for a song. */
+  looked: Record<string, number>;
 }
 interface LibraryState extends UserData {
   tracks: Record<string, Track>;
   importing: { done: number; total: number } | null;
-  importFiles(files: File[]): Promise<{ added: Track[]; failed: string[] }>;
+  importFiles(files: File[]): Promise<{ added: Track[]; failed: string[]; lyrics: number; strays: string[] }>;
   toggleLike(t: Track): void;
   played(id: string): void;
   skipped(id: string): void;
@@ -30,14 +32,13 @@ interface LibraryState extends UserData {
   setPhoto(artist: string, url: string | null): void;
   searched(q: string): void;
   clearSearches(): void;
-  setHiddenDemo(v: boolean): void;
   keep(t: Track): void;
   /** Holds a song for this visit without adding it to the saved library. */
   keepLight(t: Track): void;
   download(t: Track): Promise<void>;
   removeDownload(id: string): Promise<void>;
 }
-const blank = (): UserData => ({ playlists: [], liked: [], recent: [], plays: {}, skips: {}, seconds: 0, searches: [], artistPhotos: {}, edits: {}, offsets: {}, hiddenDemo: false, demoSince: Date.now() });
+const blank = (): UserData => ({ playlists: [], liked: [], recent: [], plays: {}, skips: {}, seconds: 0, searches: [], artistPhotos: {}, edits: {}, offsets: {}, looked: {} });
 
 export const useLibrary = create<LibraryState>((set, get) => ({
   ...blank(), tracks: {}, importing: null,
@@ -61,8 +62,18 @@ export const useLibrary = create<LibraryState>((set, get) => ({
       }
       set({ importing: { done: i + 1, total: songs.length } });
     }
+    // Lyric files on their own go to songs already here, matched by file name, by "Artist - Title", or by the names inside.
+    let lyrics = 0; const strays: string[] = [], taken = new Set(songs.map((f) => f.name.replace(/\.[^.]+$/, '').toLowerCase()));
+    for (const [name, f] of lrcs) {
+      if (taken.has(name)) { const t = Object.values(get().tracks).find((x) => x.file?.toLowerCase() === name); if (!t || added.includes(t) || lyricsFor(get(), t)?.synced) continue; }
+      const text = f.size < 1e6 ? await f.text() : '', tag = (k: string) => new RegExp(`\\[${k}:\\s*([^\\]]+)\\]`, 'i').exec(text)?.[1] ?? '', ti = plain(tag('ti')), ar = plain(tag('ar')), n = plain(name);
+      const all = Object.values(get().tracks).filter((t) => t.source !== 'spotify');
+      const hit = all.find((t) => t.file && plain(t.file) === n) ?? all.find((t) => plain(`${t.artist} ${t.title}`) === n || plain(`${t.title} ${t.artist}`) === n) ?? all.find((t) => ti && plain(t.title) === ti && (!ar || plain(t.artist) === ar)) ?? ((l) => (l.length === 1 ? l[0] : undefined))(all.filter((t) => plain(t.title) === n));
+      const l = hit && parseLyrics(text, hit.duration, 'LRC file');
+      if (l?.lines.length) { get().setLyrics(hit!.id, l); lyrics++; } else strays.push(f.name);
+    }
     set({ importing: null });
-    return { added, failed };
+    return { added, failed, lyrics, strays };
   },
   toggleLike: (t) => { get().keep(t); set((s) => ({ liked: s.liked.includes(t.id) ? s.liked.filter((x) => x !== t.id) : [t.id, ...s.liked] })); },
   played: (id) => set((s) => ({ recent: [{ id, at: Date.now() }, ...s.recent.filter((r) => r.id !== id)].slice(0, 100), plays: { ...s.plays, [id]: (s.plays[id] ?? 0) + 1 } })),
@@ -78,11 +89,10 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   },
   setLyrics: (id, l) => set((s) => { const edits = { ...s.edits }; if (l) edits[id] = l; else delete edits[id]; return { edits }; }),
   setOffset: (id, n) => set((s) => ({ offsets: { ...s.offsets, [id]: Math.round(n * 10) / 10 } })),
-  setPeaks: (id, peaks) => { const t = get().tracks[id]; if (!t) return; const n = { ...t, peaks }; set((s) => ({ tracks: { ...s.tracks, [id]: n } })); if (t.source !== 'demo') db.set('tracks', id, n).catch(() => {}); },
+  setPeaks: (id, peaks) => { const t = get().tracks[id]; if (!t) return; const n = { ...t, peaks }; set((s) => ({ tracks: { ...s.tracks, [id]: n } })); db.set('tracks', id, n).catch(() => {}); },
   setPhoto: (artist, url) => set((s) => { const p = { ...s.artistPhotos }; if (url) p[artist] = url; else delete p[artist]; return { artistPhotos: p }; }),
   searched: (q) => { q = q.trim(); if (q.length > 1) set((s) => ({ searches: [q, ...s.searches.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 10) })); },
   clearSearches: () => set({ searches: [] }),
-  setHiddenDemo: (hiddenDemo) => set({ hiddenDemo }),
   // Spotify's songs are never written to the library.
   keep: (t) => { if (t.source === 'spotify') { get().keepLight(t); return; } if (get().tracks[t.id]) return; set((s) => ({ tracks: { ...s.tracks, [t.id]: t } })); db.set('tracks', t.id, t).catch(() => {}); },
   keepLight: (t) => { if (!get().tracks[t.id]) set((s) => ({ tracks: { ...s.tracks, [t.id]: t } })); },
@@ -105,10 +115,16 @@ export const useLibrary = create<LibraryState>((set, get) => ({
 
 const KEYS = Object.keys(blank()) as (keyof UserData)[];
 export const userData = () => { const s = useLibrary.getState(); return Object.fromEntries(KEYS.map((k) => [k, s[k]])) as unknown as UserData; };
+/** Version 1.1 came with ten songs of its own. They are gone, so anything that still points at them goes too. */
+export function withoutBuiltIn(d: UserData): UserData {
+  const ours = (id: string) => !id.startsWith('demo:'), keep = <T,>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).filter(([k]) => ours(k)));
+  const { hiddenDemo: _a, demoSince: _b, ...rest } = d as UserData & { hiddenDemo?: unknown; demoSince?: unknown };
+  return { ...rest, liked: d.liked.filter(ours), recent: d.recent.filter((r) => ours(r.id)), playlists: d.playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter(ours) })), plays: keep(d.plays), skips: keep(d.skips), edits: keep(d.edits), offsets: keep(d.offsets) };
+}
 export async function loadLibrary(onError: (e: unknown) => void) {
   const [saved, stored] = await Promise.all([db.get<UserData>('kv', 'library').catch(() => undefined), db.all<Track>('tracks').catch(() => [])]);
-  const data = { ...blank(), ...saved };
-  useLibrary.setState({ ...data, tracks: Object.fromEntries([...demoTracks(data.demoSince), ...stored].map((t) => [t.id, t])) });
+  const data = withoutBuiltIn({ ...blank(), ...saved });
+  useLibrary.setState({ ...data, tracks: Object.fromEntries(stored.map((t) => [t.id, t])) });
   if (!saved) saveSoon('library', userData, onError);
   useLibrary.subscribe((a, b) => { if (KEYS.some((k) => a[k] !== b[k])) saveSoon('library', userData, onError); });
 }
@@ -122,9 +138,9 @@ export function restoreUserData(raw: unknown) {
   if (r.plays && typeof r.plays === 'object') out.plays = Object.fromEntries(Object.entries(r.plays).filter(([, n]) => typeof n === 'number'));
   if (r.skips && typeof r.skips === 'object') out.skips = Object.fromEntries(Object.entries(r.skips).filter(([, n]) => typeof n === 'number'));
   if (r.offsets && typeof r.offsets === 'object') out.offsets = Object.fromEntries(Object.entries(r.offsets).filter(([, n]) => typeof n === 'number'));
-  if (r.edits && typeof r.edits === 'object') out.edits = Object.fromEntries(Object.entries(r.edits).filter(([, l]) => Array.isArray(l?.lines) && l.lines.every((x) => str(x?.text) && typeof x.t === 'number' && typeof x.end === 'number')).map(([k, l]) => [k, { synced: !!l.synced, source: str(l.source) ? l.source : 'Backup', lines: l.lines.map(({ t, end, text }) => ({ t, end, text })) }]));
+  if (r.edits && typeof r.edits === 'object') out.edits = Object.fromEntries(Object.entries(r.edits).filter(([, l]) => Array.isArray(l?.lines) && l.lines.every((x) => str(x?.text) && typeof x.t === 'number' && typeof x.end === 'number')).map(([k, l]) => [k, { synced: !!l.synced, source: str(l.source) ? l.source : 'Backup', lines: l.lines.map(({ t, end, text, words }) => ({ t, end, text, ...(Array.isArray(words) && words.every((w) => str(w?.text) && typeof w.t === 'number' && typeof w.d === 'number') ? { words: words.map((w) => ({ t: w.t, d: w.d, text: w.text, ...(w.join ? { join: true } : {}) })) } : {}) })) }]));
   if (typeof r.seconds === 'number') out.seconds = r.seconds;
-  useLibrary.setState(out);
+  useLibrary.setState(withoutBuiltIn({ ...userData(), ...out }));
 }
 
 export async function computePeaks(t: Track) {
@@ -136,11 +152,11 @@ export async function computePeaks(t: Track) {
 
 /* ---------- Views over the library ---------- */
 /** Spotify doesn't allow its songs to sit alongside another streaming service, so they have their own screen and Audius rests while Spotify is connected. */
-const shown = (t: Track, hideDemo: boolean, spotify: boolean) => t.source !== 'spotify' && !(hideDemo && t.source === 'demo') && !(spotify && t.source === 'audius' && !t.offline);
-export const visibleTracks = (s: LibraryState) => Object.values(s.tracks).filter((t) => shown(t, s.hiddenDemo, useSpotify.getState().on));
+const shown = (t: Track, spotify: boolean) => t.source !== 'spotify' && !(spotify && t.source === 'audius' && !t.offline);
+export const visibleTracks = (s: LibraryState) => Object.values(s.tracks).filter((t) => shown(t, useSpotify.getState().on));
 export function useTracks(): Track[] {
-  const tracks = useLibrary((s) => s.tracks), hidden = useLibrary((s) => s.hiddenDemo), spotify = useSpotify((s) => s.on);
-  return useMemo(() => Object.values(tracks).filter((t) => shown(t, hidden, spotify)), [tracks, hidden, spotify]);
+  const tracks = useLibrary((s) => s.tracks), spotify = useSpotify((s) => s.on);
+  return useMemo(() => Object.values(tracks).filter((t) => shown(t, spotify)), [tracks, spotify]);
 }
 export const albumId = (t: Track) => `${t.albumArtist} / ${t.album}`;
 export function albumsOf(tracks: Track[]): Album[] {

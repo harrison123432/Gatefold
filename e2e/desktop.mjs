@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { mkdtempSync } from 'node:fs';
 import net from 'node:net';
+import { seed, serveSong } from './seed.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +47,7 @@ const args = [...(windows ? [] : ['--no-sandbox']), ...(built ? [] : [root])];
 const app = await pw._electron.launch({ executablePath: electron, args, env: { ...process.env, GATEFOLD_DATA: data, XDG_RUNTIME_DIR: data } });
 await app.evaluate(({ shell }) => { globalThis.opened = []; shell.openExternal = async (u) => { globalThis.opened.push(u); }; });
 await app.context().route(/^https:\/\//, async (r) => {
+  if (serveSong(r)) return;
   const u = new URL(r.request().url()), cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
   if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
   if (u.host === 'accounts.spotify.com') { sp.token = Object.fromEntries(new URLSearchParams(r.request().postData())); return r.fulfill({ json: { access_token: 'x', expires_in: 3600, refresh_token: 'keep-me' }, headers: cors }); }
@@ -58,13 +60,15 @@ const shot = (n) => process.env.SHOTS && page.screenshot({ path: `${process.env.
 const nav = (n) => page.locator('.sidebar .nav', { hasText: n }).click(), now = () => page.locator('.dock-text b').innerText();
 try {
   await page.locator('.dock').waitFor();
+  check('starts with no songs of its own', await page.getByRole('heading', { name: 'Add your music' }).isVisible() && (await page.locator('.tile').count()) === 0);
+  await seed(page);
   check('opens from its own address', page.url().startsWith('gatefold://app/'), page.url());
   check('page has no access to the computer', await page.evaluate(() => typeof window.require === 'undefined' && typeof window.process === 'undefined' && !!window.gatefoldDesktop));
   await shot('home');
 
-  /* Own files and built-in songs still play here */
+  /* Own files play here */
   await nav('Your library'); await page.locator('.tr-play').first().click().catch(async () => { await page.getByRole('tab', { name: 'Songs' }).click(); await page.locator('.tr-play').first().click(); });
-  check('built-in song plays', await soon(async () => (await page.locator('.dock .time').first().innerText()) !== '0:00', 15000));
+  check('own song plays', await soon(async () => (await page.locator('.dock .time').first().innerText()) !== '0:00', 15000));
   const local = await now();
 
   /* Discord */
@@ -99,7 +103,7 @@ try {
   await page.getByLabel('Search Spotify').fill('test'); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Play Test song 1 by Test artist' }).click();
   check('song is sent to the Spotify app', await soon(() => sp.playing && sp.uris[0] === 'spotify:track:t1'));
-  check('built-in song stopped', await page.evaluate(() => [...document.querySelectorAll('audio')].every((e) => e.paused)));
+  check('own song stopped', await page.evaluate(() => [...document.querySelectorAll('audio')].every((e) => e.paused)));
   check('time moves', await soon(async () => (await page.locator('.dock .time').first().innerText()) >= '0:02'));
   check('Spotify logo links back', (await page.locator('.dock .sp-link').getAttribute('href')) === 'https://open.spotify.com/track/t1');
   check('no speed control', (await page.locator('.dock .rate').count()) === 0);
@@ -109,7 +113,7 @@ try {
   await page.waitForTimeout(500); sp.i = 1; sp.from = 0; sp.since = Date.now();
   check('follows Spotify to the next song', await soon(async () => (await now()) === 'Test song 3', 18000));
   const like = page.locator('.dock .like'); await like.click(); check('like is saved to Spotify', await soon(() => sp.saved.has('spotify:track:t3')));
-  await page.locator('.dock').getByRole('button', { name: 'Lyrics' }).click(); check('lyrics screen explains itself', await soon(() => page.getByText('No lyrics for Spotify songs').isVisible()));
+  await page.locator('.dock').getByRole('button', { name: 'Lyrics' }).click(); check('lyrics screen explains itself', await soon(() => page.getByText('See the lyrics in Spotify').isVisible())); await page.getByRole('button', { name: 'Open Spotify', exact: true }).last().click(); check('lyrics button opens Spotify', await soon(async () => (await app.evaluate(() => globalThis.opened)).includes('spotify:')));
   await page.waitForTimeout(600); check('window never scrolls out of place', await page.evaluate(() => document.querySelector('.app').getBoundingClientRect().top === 0 && Math.abs(document.querySelector('.dock').getBoundingClientRect().bottom - innerHeight) < 2));
   await shot('spotify-lyrics'); await page.keyboard.press('Escape');
   const stored = await page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('gatefold'); r.onsuccess = () => { const names = [...r.result.objectStoreNames], out = []; let n = names.length; names.forEach((s) => { const q = r.result.transaction(s).objectStore(s).getAll(); q.onsuccess = () => { out.push(JSON.stringify(q.result)); if (!--n) ok(out.join()); }; }); if (!n) ok(''); }; }));

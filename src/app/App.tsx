@@ -7,6 +7,7 @@ import { AlbumScreen, ArtistScreen, LibraryScreen, LikedScreen, MixScreen, Offli
 import { Home } from '../screens/Home';
 import { SearchScreen } from '../screens/Search';
 import { SettingsScreen } from '../screens/Settings';
+import { LyricsScreen } from '../screens/Lyrics';
 import { SpotifyScreen } from '../screens/Spotify';
 import { readProfileFile } from '../studio/profiles';
 import { Studio } from '../studio/Studio';
@@ -23,13 +24,13 @@ import { useReduced } from './motion';
 import { useSettings } from './settings';
 import { dismiss, screenFromHash, toast, useUi, type Route } from './ui';
 
-const SCREEN_BG: Partial<Record<Route['screen'], ScreenKey>> = { home: 'home', search: 'search', studio: 'studio', library: 'library', liked: 'library', recent: 'library', offline: 'library', album: 'library', artist: 'library', playlist: 'library', playlists: 'library', mix: 'library', spotify: 'library' };
+const SCREEN_BG: Partial<Record<Route['screen'], ScreenKey>> = { home: 'home', search: 'search', studio: 'studio', library: 'library', liked: 'library', recent: 'library', offline: 'library', album: 'library', artist: 'library', playlist: 'library', playlists: 'library', mix: 'library', spotify: 'library', lyrics: 'library' };
 
 function Page({ route: r }: { route: Route }) {
   switch (r.screen) {
     case 'home': return <Home />; case 'search': return <SearchScreen />; case 'library': return <LibraryScreen />; case 'playlists': return <PlaylistsScreen />;
     case 'liked': return <LikedScreen />; case 'recent': return <RecentScreen />; case 'offline': return <OfflineScreen />; case 'preferences': return <SettingsScreen />; case 'studio': return <Studio />;
-    case 'album': return <AlbumScreen id={r.arg!} />; case 'artist': return <ArtistScreen name={r.arg!} />; case 'playlist': return <PlaylistScreen id={r.arg!} />; case 'mix': return <MixScreen id={r.arg!} />; case 'spotify': return <SpotifyScreen key={r.arg ?? ''} arg={r.arg} />;
+    case 'album': return <AlbumScreen id={r.arg!} />; case 'artist': return <ArtistScreen name={r.arg!} />; case 'playlist': return <PlaylistScreen id={r.arg!} />; case 'mix': return <MixScreen id={r.arg!} />; case 'lyrics': return <LyricsScreen />; case 'spotify': return <SpotifyScreen key={r.arg ?? ''} arg={r.arg} />;
   }
 }
 

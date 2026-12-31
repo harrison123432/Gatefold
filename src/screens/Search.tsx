@@ -7,6 +7,8 @@ import { albumsOf, artistsOf, rank, useLibrary, useTracks } from '../library/sto
 import type { Track } from '../library/types';
 import { useSpotify } from '../providers/spotify';
 import { searchAudius } from '../providers/audius';
+import { searchLyrics } from '../lyrics/finder';
+import { LyricHits } from './Lyrics';
 import { Button, Empty, IconButton } from '../ui/kit';
 import { artsOf, SpotifyIcon, Tile, TrackList } from '../ui/music';
 
@@ -23,6 +25,7 @@ export function SearchScreen() {
     songs: best(tracks, (x) => rank(dq, x.title, `${x.artist} ${x.album} ${x.genre}`)), albums: best(albums, (a) => rank(dq, a.name, a.artist)), artists: best(artists, (a) => rank(dq, a.name)),
     playlists: best(lib.playlists, (p) => rank(dq, p.name, p.description)), files: best(tracks.filter((x) => x.source === 'local'), (x) => rank(dq, x.title, `${x.artist} ${x.album} ${x.format}`)),
   }), [dq, tracks, albums, artists, lib.playlists]);
+  const words = useMemo(() => searchLyrics(dq, tracks, lib.edits), [dq, tracks, lib.edits]);
   const suggestions = useMemo(() => [...new Set([...r.artists.map((a) => a.name), ...r.songs.map((x) => x.title), ...r.albums.map((a) => a.name), ...r.playlists.map((p) => p.name)])].slice(0, 6), [r]);
   const [web, setWeb] = useState<{ state: 'idle' | 'busy' | 'done' | 'error'; list: Track[]; error: string }>({ state: 'idle', list: [], error: '' });
   useEffect(() => {
@@ -33,7 +36,7 @@ export function SearchScreen() {
     return () => { clearTimeout(timer); c.abort(); };
   }, [dq, filter, online]);
   const use = (s: string) => { setQ(s); lib.searched(s); setOpen(false); setPick(-1); };
-  const all = lib.tracks, show = (f: Filter) => filter === f || filter === 'all', none = !r.songs.length && !r.albums.length && !r.artists.length && !r.playlists.length;
+  const all = lib.tracks, show = (f: Filter) => filter === f || filter === 'all', none = !r.songs.length && !r.albums.length && !r.artists.length && !r.playlists.length && !words.length;
   const filters: [Filter, string][] = [['all', t('all')], ['songs', t('songs')], ['albums', t('albums')], ['artists', t('artists')], ['playlists', t('playlists')], ['files', 'My files'], ...(online ? [['audius', 'Audius online'] as [Filter, string]] : [])];
   return <div className="page"><h1 className="sr">{t('search')}</h1>
     <form className="searchbox" role="search" onSubmit={(e) => { e.preventDefault(); if (pick >= 0) use(suggestions[pick]); else { lib.searched(q); setOpen(false); } }}>
@@ -50,9 +53,10 @@ export function SearchScreen() {
       : filter === 'files' ? (r.files.length ? <TrackList tracks={r.files} /> : <Empty title={`None of your files match “${dq}”`} />)
       : <>{none && <Empty title={`No results for “${dq}”`} action={online && <Button onClick={() => setFilter('audius')}>Search Audius online</Button>}>Check the spelling, or try fewer words.</Empty>}
         {show('songs') && r.songs.length > 0 && <section><h2>{t('songs')}</h2><TrackList tracks={filter === 'all' ? r.songs.slice(0, 5) : r.songs} /></section>}
+        {show('songs') && words.length > 0 && <section><h2>{t('lyrics')}</h2><LyricHits hits={filter === 'all' ? words.slice(0, 5) : words} /></section>}
         {show('artists') && r.artists.length > 0 && <section><h2>{t('artists')}</h2><div className="tiles">{r.artists.slice(0, 30).map((a) => <Tile key={a.name} title={a.name} sub={`${a.tracks.length} songs`} art={a.art} round tracks={a.tracks} open={() => { lib.searched(dq); go('artist', a.name); }} />)}</div></section>}
         {show('albums') && r.albums.length > 0 && <section><h2>{t('albums')}</h2><div className="tiles">{r.albums.slice(0, 30).map((a) => <Tile key={a.id} title={a.name} sub={a.artist} art={a.art} tracks={a.tracks} open={() => { lib.searched(dq); go('album', a.id); }} />)}</div></section>}
         {show('playlists') && r.playlists.length > 0 && <section><h2>{t('playlists')}</h2><div className="tiles">{r.playlists.map((p) => { const l = p.trackIds.map((i) => all[i]).filter(Boolean); return <Tile key={p.id} title={p.name} sub={`${l.length} songs`} arts={artsOf(l)} tracks={l} open={() => go('playlist', p.id)} />; })}</div></section>}
-        {filter !== 'all' && !none && !r[filter as 'songs'].length && <Empty title={`No ${filter} match “${dq}”`} />}</>}
+        {filter !== 'all' && !none && !r[filter as 'songs'].length && !(filter === 'songs' && words.length) && <Empty title={`No ${filter} match “${dq}”`} />}</>}
   </div>;
 }

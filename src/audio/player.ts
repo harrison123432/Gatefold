@@ -8,7 +8,6 @@ import { toast } from '../app/ui';
 import { checkSaved, onDisconnect, useSpotify } from '../providers/spotify';
 import { locate, remote } from './connect';
 import { engine } from './engine';
-import { demoAudio } from './synth';
 
 interface PlayerState {
   /** Play order. With shuffle on, `natural` keeps the original order so it can be put back. */
@@ -17,7 +16,7 @@ interface PlayerState {
   playFrom(tracks: Track[], index?: number, shuffled?: boolean): void;
   toggle(): void; next(auto?: boolean): void; prev(): void; jump(i: number): void; seek(t: number): void;
   playNext(t: Track[]): boolean; enqueue(t: Track[]): boolean; removeAt(i: number): void; move(from: number, to: number): void; clearNext(): void; dropTrack(id: string): void;
-  setShuffle(on: boolean): void; cycleRepeat(): void; setVolume(v: number): void; toggleMute(): void; setRate(r: number): void; setOutput(id: string): Promise<void>; replay(): void;
+  setShuffle(on: boolean): void; cycleRepeat(): void; setVolume(v: number): void; toggleMute(): void; setRate(r: number): void; setOutput(id: string): Promise<void>; replay(): void; playAt(t: Track, seconds: number): void;
 }
 /** Kept apart from the main store because it changes several times a second. */
 export const useProgress = create(() => ({ time: 0, duration: 0 }));
@@ -49,11 +48,6 @@ const order = (ids: string[]) => shuffleIds(ids, useSettings.getState().spreadAr
 let ticket = 0, objectUrl = '', failures = 0, lastTick = 0, pendingAt = 0;
 async function source(t: Track): Promise<string> {
   if (t.source === 'audius' && !t.offline && useSpotify.getState().on) throw new Error('Audius is off while Spotify is connected.');
-  if (t.source === 'demo') {
-    const a = await demoAudio(t.id, useSettings.getState().quality === 'high' ? 44100 : 22050);
-    if (!t.peaks) lib().setPeaks(t.id, a.peaks);
-    return a.url;
-  }
   if (t.source === 'local' || t.offline) {
     const f = await db.get<Blob>('files', t.id);
     if (!f) throw new Error(`The file for ${t.title} is missing. Import it again to play it.`);
@@ -93,9 +87,6 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (mine !== ticket) return;
       set({ loading: false, playing: play });
       if (play) { failures = 0; lib().played(t.id); }
-      // Get the next built-in song ready so it starts straight away.
-      const n = lib().tracks[get().queue[index + 1]];
-      if (play && n?.source === 'demo') setTimeout(() => void source(n).catch(() => {}), 2500);
     } catch (e) {
       if (mine !== ticket || (e as Error).name === 'AbortError') return;
       set({ loading: false, playing: false });
@@ -238,6 +229,11 @@ export const usePlayer = create<PlayerState>((set, get) => {
     setVolume: (volume) => { if (away()) awayVolume(volume); else engine.setVolume(volume / 100); set({ volume, muted: false }); },
     toggleMute: () => { const muted = !get().muted; if (away()) awayVolume(muted ? 0 : get().volume); else engine.setVolume(muted ? 0 : get().volume / 100); set({ muted }); },
     setRate: (rate) => { engine.setRate(rate); set({ rate }); },
+    /** Plays one song from a moment in it. */
+    playAt: (t, at) => {
+      if (get().queue[get().index] === t.id && !needsLoad) { get().seek(at); if (!get().playing) get().toggle(); return; }
+      onNewQueue.forEach((f) => f()); noteSkip(); lib().keep(t); set({ queue: [t.id], natural: [t.id] }); void start(0, { at });
+    },
     /** Starts the current song again from the same moment, for moving it to another speaker. */
     replay: () => void start(get().index, { at: useProgress.getState().time }),
     setOutput: async (output) => { await engine.setSink(output); set({ output }); },
@@ -263,7 +259,9 @@ export async function loadPlayer() {
   const remember = st.startup === 'remember' && saved;
   usePlayer.getState().setVolume(remember ? saved.volume : st.startVolume);
   const tracks = lib().tracks;
-  if (remember && saved.queue.length && saved.queue.every((id) => tracks[id])) {
+  if (remember && saved.queue[saved.index]?.startsWith('demo:')) saved.queue = [];
+  if (remember) { const now = saved.queue[saved.index]; saved.queue = saved.queue.filter((id) => !id.startsWith('demo:')); saved.natural = saved.natural.filter((id) => !id.startsWith('demo:')); saved.index = saved.queue.indexOf(now); }
+  if (remember && saved.index >= 0 && saved.queue.every((id) => tracks[id])) {
     needsLoad = true;
     usePlayer.setState({ queue: saved.queue, natural: saved.natural, index: saved.index });
     useProgress.setState({ time: saved.time, duration: tracks[saved.queue[saved.index]]?.duration ?? 0 });

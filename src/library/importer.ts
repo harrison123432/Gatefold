@@ -1,6 +1,6 @@
 import { parseBlob, selectCover } from 'music-metadata';
 import { parseLyrics } from '../lyrics/lrc';
-import { peaksOf } from '../audio/synth';
+import { peaksOf } from '../audio/peaks';
 import type { Lyrics, Track } from './types';
 
 const AUDIO = /\.(mp3|flac|wav|m4a|aac|ogg|oga|opus|webm|aiff?)$/i;
@@ -56,7 +56,7 @@ export async function readTrack(file: File, lrcs: Map<string, File>): Promise<Tr
   return {
     id: `local:${crypto.randomUUID()}`, source: 'local', title: c?.title || guess?.[2] || base, artist, album: c?.album || 'Unknown album', albumArtist: c?.albumArtist || artist,
     genre: c?.genres?.[0] ?? '', trackNo: c?.trackNumber ?? 0, year: c?.year, duration, art, addedAt: Date.now(),
-    format: (m?.format.container || file.name.split('.').pop() || '').toUpperCase().slice(0, 12), size: file.size, lyrics, offline: true,
+    format: (m?.format.container || file.name.split('.').pop() || '').toUpperCase().slice(0, 12), size: file.size, file: base, lyrics, offline: true,
   };
 }
 

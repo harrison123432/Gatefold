@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Check, Disc3, Download, ExternalLink, FileMusic, Heart, ListEnd, ListPlus, ListStart, MicVocal, MoreHorizontal, Music, Pause, Play, Plus, Trash2, User, X } from 'lucide-react';
+import { Check, Disc3, Download, ExternalLink, FileMusic, Heart, ListEnd, ListPlus, ListStart, MicVocal, MoreHorizontal, Music, Pause, Play, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { usePlayer, useCurrent } from '../audio/player';
 import { t as tr } from '../app/i18n';
 import { openDialog, toast, useUi } from '../app/ui';
@@ -50,11 +50,12 @@ export function trackMenu(t: Track, extra: MenuItem[] = []): MenuItem[] {
     'line',
     ...(t.source === 'audius' ? [] : [{ label: 'Go to album', icon: Disc3, run: () => ui.go('album', albumId(t)) }]),
     { label: 'Go to artist', icon: User, run: () => { lib.keep(t); ui.go('artist', t.artist); } },
+    { label: 'Find lyrics', icon: Search, run: () => { lib.keep(t); openDialog(<LyricsEditor track={t} find />); } },
     { label: 'Edit lyrics', icon: MicVocal, run: () => { lib.keep(t); openDialog(<LyricsEditor track={t} />); } },
     ...extra,
   ];
   if (t.source === 'audius' && t.downloadable && !lib.tracks[t.id]?.offline) items.push({ label: 'Download', icon: Download, run: () => { toast(`Downloading ${t.title}…`); lib.download(t).then(() => toast(`${t.title} is ready offline.`)).catch((e: Error) => toast(e.message, { bad: true })); } });
-  if (t.source !== 'demo' && lib.tracks[t.id]) items.push('line', { label: 'Remove from library', icon: Trash2, danger: true, run: () => openDialog(
+  if (lib.tracks[t.id]) items.push('line', { label: 'Remove from library', icon: Trash2, danger: true, run: () => openDialog(
     <Confirm title={`Remove ${t.title}?`} action="Remove" onDone={() => { p.dropTrack(t.id); void lib.removeTrack(t.id); toast(`${t.title} removed.`); }}>It will leave your library and playlists.{t.source === 'local' ? ' The original file on your device is not touched.' : ''}</Confirm>) });
   return items;
 }
@@ -73,7 +74,7 @@ export function goArtist(t: Track) { const go = useUi.getState().go; if (t.sourc
 
 const PAGE = 120;
 export function TrackList({ tracks, numbered, showAlbum = true, onRemove, onMove, label = 'Songs' }: { tracks: Track[]; numbered?: boolean; showAlbum?: boolean; onRemove?(i: number): void; onMove?(from: number, to: number): void; label?: string }) {
-  const current = useCurrent()?.id, playing = usePlayer((s) => s.playing);
+  const current = useCurrent()?.id, playing = usePlayer((s) => s.playing), edits = useLibrary((s) => s.edits);
   const [shown, setShown] = useState(PAGE), end = useRef<HTMLDivElement>(null), drag = useRef(-1);
   useEffect(() => {
     if (!end.current) return;
@@ -92,7 +93,7 @@ export function TrackList({ tracks, numbered, showAlbum = true, onRemove, onMove
             {!numbered && <Cover src={t.art} />}
             <span className="tr-icon">{on && playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}</span>
           </button>
-          <span className="tr-main"><span className="tr-title">{t.title}</span><button className="link" onClick={() => goArtist(t)}>{t.artist}</button></span>
+          <span className="tr-main"><span className="tr-title">{t.title}{(edits[t.id] ?? t.lyrics)?.synced && <MicVocal size={13} className="has-ly" aria-label="Has synced lyrics" />}</span><button className="link" onClick={() => goArtist(t)}>{t.artist}</button></span>
           {showAlbum && <span className="tr-album">{t.source === 'audius' ? 'Audius' : <button className="link" onClick={() => (t.source === 'spotify' ? t.links?.album && useUi.getState().go('spotify', `album:${t.links.album}`) : useUi.getState().go('album', albumId(t)))}>{t.album}</button>}</span>}
           <LikeButton track={t} />
           <span className="tr-time">{clock(t.duration)}</span>

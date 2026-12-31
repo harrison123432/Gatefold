@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Infinity as Endless, LayoutGrid, Loader2, Pause } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Infinity as Endless, LayoutGrid, Loader2, Pause, Plus } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { useCurrent, usePlayer } from '../audio/player';
 import { t, type TextKey } from '../app/i18n';
+import { chooseMusic } from '../app/importMusic';
+import { desktop } from '../desktop/api';
 import { useVisible } from '../app/motion';
 import { useUi } from '../app/ui';
 import { EffectCanvas, useArtColors } from '../background/Backdrop';
@@ -24,11 +26,11 @@ export function Home() {
   const save = (s: HomeSection[]) => useTheme.getState().set('home.sections', s);
   const move = (from: number, to: number) => { if (to < 0 || to >= sections.length) return; const s = [...sections]; s.splice(to, 0, ...s.splice(from, 1)); save(s); };
   const change = (i: number, p: Partial<HomeSection>) => save(sections.map((s, k) => (k === i ? { ...s, ...p } : s)));
-  const hour = new Date().getHours();
+  const tracks = useTracks(), hour = new Date().getHours();
   return <div className="page home">
     <header className="page-head"><h1>{hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}</h1><Button kind="quiet" icon={LayoutGrid} aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? t('done') : t('arrange')}</Button></header>
     {edit && <p className="muted">Drag sections or use the arrows to reorder them. The layout is saved in your profile.</p>}
-    <div className="home-grid">{sections.map((s, i) => (edit || s.visible) && (
+    {!tracks.length && !edit ? <Welcome /> : <div className="home-grid">{sections.map((s, i) => (edit || s.visible) && (
       <section key={s.id} className={`home-sec size-${s.size}${edit ? ' editing' : ''}${s.visible ? '' : ' off'}`} aria-label={HOME_SECTIONS[s.id]} draggable={edit}
         onDragStart={() => { drag.current = i; }} onDragOver={(e) => edit && e.preventDefault()} onDrop={(e) => { if (edit && drag.current >= 0) { e.preventDefault(); move(drag.current, i); drag.current = -1; } }}>
         {edit && <div className="sec-tools"><GripVertical size={18} /><b>{t(TITLES[s.id])}</b>
@@ -36,8 +38,15 @@ export function Home() {
           <IconButton icon={ArrowUp} label={`Move ${HOME_SECTIONS[s.id]} up`} size={18} disabled={!i} onClick={() => move(i, i - 1)} /><IconButton icon={ArrowDown} label={`Move ${HOME_SECTIONS[s.id]} down`} size={18} disabled={i === sections.length - 1} onClick={() => move(i, i + 1)} />
           <IconButton icon={s.visible ? Eye : EyeOff} label={s.visible ? `Hide ${HOME_SECTIONS[s.id]}` : `Show ${HOME_SECTIONS[s.id]}`} size={18} onClick={() => change(i, { visible: !s.visible })} /></div>}
         {s.visible && <Section id={s.id} size={s.size} edit={edit} />}
-      </section>))}</div>
+      </section>))}</div>}
   </div>;
+}
+
+/** What to do first, shown until there is some music. */
+function Welcome() {
+  const spotify = useSpotify((s) => s.on), online = useSettings((s) => s.online), go = useUi((s) => s.go);
+  return <section className="welcome"><h2>Add your music</h2><p>Pick MP3, FLAC, WAV or other audio files, or drop them anywhere in this window. Gatefold finds synced lyrics for them.</p>
+    <div className="toolbar"><Button icon={Plus} onClick={chooseMusic}>{t('add')}</Button>{desktop && <Button kind="quiet" onClick={() => go('spotify')}>{spotify ? 'Open Spotify music' : 'Connect Spotify'}</Button>}{online && !spotify && <Button kind="quiet" onClick={() => go('search')}>Search Audius</Button>}</div></section>;
 }
 
 function Section({ id, size, edit }: { id: HomeId; size: HomeSize; edit: boolean }) {
