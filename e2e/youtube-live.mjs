@@ -12,8 +12,10 @@ await page.locator('.dock').waitFor();
 await page.locator('.sidebar .nav', { hasText: 'Settings' }).click(); await page.locator('label', { has: page.getByRole('radio', { name: 'YouTube', exact: true }) }).last().click();
 await page.getByLabel('API key').fill('AIza' + 'x'.repeat(35)); await page.getByRole('button', { name: 'Save key' }).click();
 await page.getByRole('combobox').fill('live'); await page.keyboard.press('Enter'); await page.locator('[aria-label="YouTube results"] .tr-play').first().click();
-let time = '0:00'; for (let i = 0; i < 30 && !(time > '0:02'); i++) { await page.waitForTimeout(1000); time = await page.locator('.dock .time').first().innerText(); }
+const toasts = new Set(), states = []; const inside = () => page.frames().find((f) => f.url().includes('youtube.com/embed'));
+const look = async () => { for (const x of await page.locator('.toast').allInnerTexts()) toasts.add(x); const s = await inside()?.evaluate(() => { const p = document.querySelector('#movie_player'), v = document.querySelector('video'); return [p?.getPlayerState?.(), p?.getVideoData?.()?.video_id, v?.currentTime, v?.error?.message, v?.paused, document.querySelector('.ytp-error, .ytp-error-content')?.textContent?.slice(0, 200), document.referrer].join('|'); }).catch((e) => e.message.slice(0, 80)); if (s && s !== states.at(-1)) states.push(s); };
+let time = '0:00'; for (let i = 0; i < 60 && !(time > '0:02'); i++) { await page.waitForTimeout(500); await look(); time = await page.locator('.dock .time').first().innerText(); }
 const frame = page.frames().find((f) => f.url().includes('youtube.com/embed')), text = await frame?.locator('.ytp-error-content-wrap, .ytp-error').first().innerText({ timeout: 1500 }).catch(() => '');
-console.log(JSON.stringify({ time, playing: await page.locator('.dock .play').getAttribute('aria-label'), frame: frame?.url().slice(0, 160), error: text, toasts: await page.locator('.toast').allInnerTexts(), notes: notes.slice(-6) }, null, 1));
+console.log(JSON.stringify({ time, playing: await page.locator('.dock .play').getAttribute('aria-label'), frame: frame?.url().slice(0, 160), error: text, toasts: [...toasts], states: states.slice(0, 14), notes: notes.slice(-6) }, null, 1));
 if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/youtube.png` });
 await app.close(); console.log(time > '0:02' ? 'PASS YouTube plays in the app' : 'FAIL YouTube did not play'); process.exit(time > '0:02' ? 0 : 1);
