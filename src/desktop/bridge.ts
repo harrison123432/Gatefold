@@ -5,7 +5,6 @@ import { useSettings } from '../app/settings';
 import { toast } from '../app/ui';
 import { useLibrary } from '../library/store';
 import { useTheme } from '../theme/store';
-import { resumeSpotify } from '../providers/spotify';
 import { desktop, type Update } from './api';
 
 export { desktop };
@@ -18,7 +17,6 @@ export function startDesktop() {
   document.documentElement.dataset.desktop = d.platform;
   const bar = () => d.setTitleBar(useTheme.getState().theme.colors.textMuted);
   bar(); useTheme.subscribe((a, b) => { if (a.theme.colors.textMuted !== b.theme.colors.textMuted) bar(); });
-  void resumeSpotify();
   d.onUpdate((s) => {
     useDesktop.setState((o) => ({ update: { ...o.update, ...s } }));
     if (s.state === 'ready') toast(`Gatefold ${s.version ?? ''} is ready to install.`, { action: { label: 'Restart now', run: () => d.installUpdate() } });

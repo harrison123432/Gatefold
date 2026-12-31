@@ -6,6 +6,7 @@ import { audiusStream } from '../providers/audius';
 import { useSettings } from '../app/settings';
 import { toast } from '../app/ui';
 import { checkSaved, onDisconnect, useSpotify } from '../providers/spotify';
+import { onWebChange } from '../web/spotifyPlayer';
 import { locate, remote } from './connect';
 import { engine } from './engine';
 
@@ -72,7 +73,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (!play) { set({ loading: false }); needsLoad = true; return; }
       engine.stop();
       try {
-        await remote.play(get().queue.slice(index), o.at);
+        await remote.play(get().queue.slice(index), o.at, get().muted ? 0 : get().volume);
         if (mine !== ticket) { if (away() && !get().playing) void remote.pause().catch(() => {}); return; }
         remoteLive = true; dirty = false; sync(o.at ?? 0); set({ loading: false, playing: true }); void checkSaved([t]); listenIn(1200);
       } catch (e) { if (mine === ticket) { set({ loading: false, playing: false }); needsLoad = true; complain(e); } }
@@ -137,6 +138,8 @@ export const usePlayer = create<PlayerState>((set, get) => {
     sync(h.time); set({ playing: h.playing, ...(h.volume !== undefined && performance.now() - touched > 4000 && !get().muted ? { volume: h.volume } : {}) });
     listenIn();
   };
+  // A short wait lets Spotify settle, because it reports several changes for each new song.
+  onWebChange.add(() => { if (away() && remoteLive && !get().loading) listenIn(600); });
   onDisconnect.add(() => { if (!away()) return; if (get().playing) void remote.pause().catch(() => {}); ticket++; clearTimeout(check); remoteLive = false; dirty = false; set({ queue: [], natural: [], index: -1, playing: false, loading: false }); useProgress.setState({ time: 0, duration: 0 }); useLibrary.setState((s) => ({ tracks: Object.fromEntries(Object.entries(s.tracks).filter(([, t]) => t.source !== 'spotify')) })); });
   let volumeSoon: ReturnType<typeof setTimeout> | undefined;
   const awayVolume = (v: number) => { touched = performance.now(); clearTimeout(volumeSoon); volumeSoon = setTimeout(() => void remote.volume(v).catch(complain), 250); };

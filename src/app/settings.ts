@@ -20,6 +20,8 @@ export const defaults = {
   findLyrics: true,
   /** The Client ID of the person's own Spotify developer app. It isn't a secret. */
   spotifyId: '',
+  /** On the website: stay signed in after the tab closes. */
+  spotifyKeep: true,
   discordOn: false,
   discordId: '',
 };

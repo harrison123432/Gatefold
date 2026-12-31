@@ -2,11 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Copy, ExternalLink, Heart, Loader2, Search as Icon } from 'lucide-react';
 import { useSettings } from '../app/settings';
 import { toast, useUi } from '../app/ui';
-import { desktop } from '../desktop/api';
+import { canSpotify, onWeb } from '../web/host';
 import type { Track } from '../library/types';
-import { checkSaved, connect, disconnect, openUrl, picture, read, REDIRECT, toTracks, useSpotify, type Item, type RawTrack } from '../providers/spotify';
-import { Button, Empty, IconButton } from '../ui/kit';
+import { checkSaved, connect, deviceLink, disconnect, openUrl, picture, read, REDIRECT, toTracks, useSpotify, validId, type Item, type RawTrack } from '../providers/spotify';
+import { Button, Empty, IconButton, Toggle } from '../ui/kit';
 import { Cover, PlayFab, SpotifyIcon, TrackList } from '../ui/music';
+
+const copy = (text: string, done: string) => void navigator.clipboard.writeText(text).then(() => toast(done)).catch(() => toast('Copying was blocked. Select the text and copy it.', { bad: true }));
 
 interface Page<T> { items: T[]; next?: string | null; total?: number }
 const go = (arg?: string) => useUi.getState().go('spotify', arg);
@@ -52,7 +54,7 @@ function Front() {
     return { recent: r.filter((t, i) => r.findIndex((x) => x.id === t.id) === i).slice(0, 6), top: tops, lists: ok(lists), albums: ok(albums).map((x) => x.album) };
   }, []);
   const { name } = useSpotify(), d = s.data;
-  return <><div className="toolbar"><Button icon={Heart} onClick={() => go('liked:')}>Liked songs</Button><Out href="https://open.spotify.com">Open Spotify</Out><Button kind="quiet" onClick={() => void disconnect().then(() => toast('Spotify is disconnected.'))}>Disconnect{name && ` ${name}`}</Button></div>
+  return <><div className="toolbar"><Button icon={Heart} onClick={() => go('liked:')}>Liked songs</Button><Out href="https://open.spotify.com">Open Spotify</Out>{onWeb && <Button kind="quiet" icon={Copy} onClick={() => copy(deviceLink(), 'Copied. Open it on your other device and connect there.')}>Link for another device</Button>}<Button kind="quiet" onClick={() => void disconnect().then(() => toast('Spotify is disconnected.'))}>Disconnect{name && ` ${name}`}</Button></div>
     <Wait s={s} />
     {d && <>{d.lists.length > 0 && <section><h2>Your playlists</h2><Shelf items={d.lists} kind="playlist" sub={owner} /></section>}
       {d.recent.length > 0 && <section><h2>Played lately</h2><TrackList tracks={d.recent} label="Played lately" /></section>}
@@ -108,22 +110,24 @@ function ListView({ kind, id }: { kind: 'album' | 'playlist' | 'liked'; id: stri
 }
 
 function Setup() {
-  const s = useSettings(), busy = useSpotify((x) => x.busy), fine = /^[0-9a-f]{32}$/i.test(s.spotifyId);
+  const s = useSettings(), busy = useSpotify((x) => x.busy), fine = validId(s.spotifyId);
   return <div className="page settings"><header className="page-head sp-head"><SpotifyIcon size={32} /><h1>Connect Spotify</h1></header>
-    {!desktop ? <p>Spotify works in the Gatefold app for your computer, not in a browser.</p> : <>
-      <p className="muted">You need Spotify Premium and the Spotify app on this computer. Gatefold never sees your password. You only do this once.</p>
+    {!canSpotify ? <p>Spotify works in the Gatefold app for your computer and on the Gatefold website, not in this preview.</p> : <>
+      <p className="muted">{onWeb ? 'You need Spotify Premium. Songs play in this page, so you don\'t need the Spotify app.' : 'You need Spotify Premium and the Spotify app on this computer.'} Gatefold never sees your password. You only do this once on each device.</p>
+      {onWeb && <p className="muted">Already made a Spotify app for Gatefold? Open it in the dashboard, add the address in step 3 next to the one that's there, save, then use the same Client ID.</p>}
       <ol className="sp-steps">
         <li>Open <a className="link" href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">Spotify's developer dashboard</a>, sign in with your Premium account and choose Create app.</li>
         <li>Name it Gatefold and write anything as the description.</li>
-        <li>Under Redirect URIs, add <code>{REDIRECT}</code><IconButton icon={Copy} size={16} label="Copy the redirect address" onClick={() => void navigator.clipboard.writeText(REDIRECT).then(() => toast('Copied.')).catch(() => toast('Select the address and copy it.', { bad: true }))} /></li>
-        <li>Tick Web API, accept the terms and save.</li>
+        <li>Under Redirect URIs, add <code>{REDIRECT}</code><IconButton icon={Copy} size={16} label="Copy the redirect address" onClick={() => copy(REDIRECT, 'Copied.')} /></li>
+        <li>Tick Web API{onWeb && ' and Web Playback SDK'}, accept the terms and save.</li>
         <li>Copy the Client ID it shows you, and paste it here. You don't need the client secret, so don't share it with anyone.</li>
       </ol>
       <label className="field"><span>Client ID</span><input spellCheck={false} autoComplete="off" value={s.spotifyId} onChange={(e) => s.update({ spotifyId: e.target.value.trim() })} /></label>
       {s.spotifyId && !fine && <p className="muted" role="status">A Client ID is 32 letters and numbers.</p>}
-      <div className="toolbar"><Button disabled={!fine} onClick={() => void connect()}>{busy ? 'Open the sign-in page again' : 'Connect Spotify'}</Button></div>
-      {busy && <p className="muted" role="status">Finish signing in on the Spotify page that opened in your browser.</p>}
+      {onWeb && <Toggle label="Stay signed in on this device" hint="Turn this off on a computer other people use" value={s.spotifyKeep} onChange={(spotifyKeep) => s.update({ spotifyKeep })} />}
+      <div className="toolbar"><Button disabled={!fine} onClick={() => void connect()}>{busy && !onWeb ? 'Open the sign-in page again' : 'Connect Spotify'}</Button></div>
+      {busy && !onWeb && <p className="muted" role="status">Finish signing in on the Spotify page that opened in your browser.</p>}
       <h2>What's different for Spotify songs</h2>
-      <p className="muted">They play through your Spotify app. Spotify's rules mean they can't have synced lyrics, crossfade or visuals that follow the sound, and Audius is off while Spotify is connected. Your own files keep everything.</p></>}
+      <p className="muted">They play through {onWeb ? "Spotify's own web player" : 'your Spotify app'}. Spotify's rules mean they can't have synced lyrics, crossfade or visuals that follow the sound, and Audius is off while Spotify is connected. Your own files keep everything.</p></>}
   </div>;
 }

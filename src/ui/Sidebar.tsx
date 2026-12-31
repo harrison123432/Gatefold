@@ -4,7 +4,8 @@ import { useUi, type Screen } from '../app/ui';
 import { useLibrary } from '../library/store';
 import { useTheme } from '../theme/store';
 import { Dialog, IconButton } from './kit';
-import { desktop } from '../desktop/api';
+import { canSpotify } from '../web/host';
+import { useSpotify } from '../providers/spotify';
 import { askNewPlaylist, SpotifyIcon } from './music';
 import { useLook } from './Player';
 import { closeDialog, openDialog } from '../app/ui';
@@ -22,17 +23,18 @@ export function Sidebar() {
   const item = ([id, key, I]: (typeof NAV)[number]) => <button key={id} className="nav" aria-current={screen === id ? 'page' : undefined} title={mini ? t(key) : undefined} aria-label={t(key)} onClick={() => go(id)}><I size={20} /><span>{t(key)}</span></button>;
   return <nav className="sidebar" aria-label="Main">
     <div className="brand"><Mark /><span>Gatefold</span><IconButton icon={mini ? (left ? PanelLeftOpen : PanelRightOpen) : left ? PanelLeftClose : PanelRightClose} label={mini ? 'Expand sidebar' : 'Collapse sidebar'} size={18} onClick={() => set('sidebar.collapsed', !mini)} /></div>
-    {NAV.map(item)}{desktop && <button className="nav" aria-current={screen === 'spotify' ? 'page' : undefined} title={mini ? 'Spotify' : undefined} aria-label="Spotify" onClick={() => go('spotify')}><SpotifyIcon size={20} /><span>Spotify</span></button>}<hr />{NAV2.map(item)}
+    {NAV.map(item)}{canSpotify && <button className="nav" aria-current={screen === 'spotify' ? 'page' : undefined} title={mini ? 'Spotify' : undefined} aria-label="Spotify" onClick={() => go('spotify')}><SpotifyIcon size={20} /><span>Spotify</span></button>}<hr />{NAV2.map(item)}
     {look.showPlaylists && !mini && <div className="side-lists"><header><span>{t('playlists')}</span><IconButton icon={Plus} label={t('newPlaylist')} size={16} onClick={() => askNewPlaylist()} /></header>
       {playlists.map((p) => <button key={p.id} className="side-list" aria-current={route.arg === p.id ? 'page' : undefined} onClick={() => go('playlist', p.id)}>{p.name}</button>)}</div>}
   </nav>;
 }
 export function TabBar() {
-  const screen = parent(useUi((s) => s.route.screen)), go = useUi((s) => s.go);
-  const more: Screen[] = ['spotify', 'lyrics', 'playlists', 'liked', 'recent', 'offline', 'preferences'];
+  const screen = parent(useUi((s) => s.route.screen)), go = useUi((s) => s.go), spotify = useSpotify((s) => s.on);
+  const more: Screen[] = [...(spotify ? [] : ['spotify' as const]), 'lyrics', 'playlists', 'liked', 'recent', 'offline', 'preferences'];
   const main = [NAV[0], NAV[1], NAV[2], NAV2[0]];
   return <nav className="tabbar" aria-label="Main">
     {main.map(([id, key, I]) => <button key={id} aria-current={screen === id ? 'page' : undefined} aria-label={t(key)} onClick={() => go(id)}><I size={21} /><span>{id === 'studio' ? 'Studio' : id === 'library' ? t('library').split(' ').pop() : t(key)}</span></button>)}
-    <button aria-current={more.includes(screen) ? 'page' : undefined} onClick={() => openDialog(<Dialog title={t('more')}><div className="pick">{[...NAV, ...NAV2].filter(([id]) => more.includes(id)).map(([id, key, I]) => <button key={id} onClick={() => { closeDialog(); go(id); }}><I size={20} />{t(key)}</button>)}{desktop && <button onClick={() => { closeDialog(); go('spotify'); }}><SpotifyIcon size={20} />Spotify</button>}</div></Dialog>)}><MenuIcon size={21} /><span>{t('more')}</span></button>
+    {spotify && <button aria-current={screen === 'spotify' ? 'page' : undefined} aria-label="Spotify" onClick={() => go('spotify')}><SpotifyIcon size={21} /><span>Spotify</span></button>}
+    <button aria-current={more.includes(screen) ? 'page' : undefined} onClick={() => openDialog(<Dialog title={t('more')}><div className="pick">{[...NAV, ...NAV2].filter(([id]) => more.includes(id)).map(([id, key, I]) => <button key={id} onClick={() => { closeDialog(); go(id); }}><I size={20} />{t(key)}</button>)}{canSpotify && !spotify && <button onClick={() => { closeDialog(); go('spotify'); }}><SpotifyIcon size={20} />Spotify</button>}</div></Dialog>)}><MenuIcon size={21} /><span>{t('more')}</span></button>
   </nav>;
 }

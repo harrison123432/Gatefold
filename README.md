@@ -10,6 +10,7 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 npm install
 npm run dev       # open the address it prints
 npm run build     # makes dist/index.html, one file you can host or open directly
+npm run test:web  # checks the website, with stand-ins for Spotify
 npm run desktop   # opens the desktop app
 npm run dist      # makes an installer for the system you are on, in release/
 ```
@@ -26,7 +27,7 @@ Gatefold tidies up song names, asks LRCLIB, and only uses timings from a recordi
 
 ## Other sources
 
-- **Spotify (desktop app only).** Signs in on Spotify's own page and plays through your own Spotify app, so you need Premium and that app open. You make a free Spotify developer app and paste its Client ID into Gatefold; the Spotify screen lists the steps. No client secret is used.
+- **Spotify (desktop app and website).** Signs in on Spotify's own page, and needs Premium. The desktop app plays through your own Spotify app. The website plays in the page, with Spotify's Web Playback SDK. You make a free Spotify developer app and paste its Client ID into Gatefold; the Spotify screen lists the steps. No client secret is used.
 
 [Spotify's developer rules](https://developer.spotify.com/policy) shape how that works: its songs have their own screen and queue, with no synced lyrics, crossfade, speed control or sound-following visuals, covers are shown untouched, and Audius is off while Spotify is connected. Nothing from Spotify is written to the library. A new developer app is for its owner and up to five invited people, and is for personal use.
 
@@ -38,6 +39,12 @@ The installers aren't signed with a paid certificate, so Windows shows a warning
 
 Discord status is off until you turn it on in Settings and paste the Application ID of a free app from [Discord's developer portal](https://discord.com/developers/applications). It isn't used for Spotify songs, because Spotify has its own Discord link.
 
+## Website
+
+The built `dist/` folder is a complete website for phones and computers where nothing can be installed. It can be added to a phone's home screen and opens without a connection. `.github/workflows/pages.yml` puts it on GitHub Pages, but only from `main`, and only once Pages is turned on in the repository's settings with GitHub Actions as the source.
+
+For Spotify, add the site's address (the Spotify screen shows it) as a second redirect address in your Spotify developer app. Each device signs in separately. Songs you import, playlists and looks also stay on the device they were made on; use Export Profile and Back up settings to move looks and playlists.
+
 ## How the code is laid out
 
 | Folder | What it does |
@@ -48,6 +55,7 @@ Discord status is off until you turn it on in Settings and paste the Application
 | `src/lyrics` | LRC reader, synced display, lyrics editor. |
 | `src/station` | The endless station: picks songs from your likes, plays and skips. |
 | `src/providers` | Audius, LRCLIB and Spotify. |
+| `src/web`, `public` | Website: Spotify's web player, home screen icon and offline copy. |
 | `src/desktop`, `electron` | Mini player and desktop shell. |
 | `src/background` | Still and animated backgrounds. |
 | `src/studio` | Appearance Studio. Its controls are generated from the schema. |

@@ -3,17 +3,31 @@ import { useSettings } from '../app/settings';
 import { toast } from '../app/ui';
 import { desktop } from '../desktop/api';
 import type { Track } from '../library/types';
+import { onWeb, siteAddress } from '../web/host';
 
 /**
  * Spotify, through its official Web API. Sign-in needs no password or secret here, and nothing from Spotify is written
  * to the library: songs, covers and names stay in memory and go when Spotify is disconnected.
  */
-export const REDIRECT = 'http://127.0.0.1:8974/callback';
-const SCOPES = 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played';
+/** Where Spotify sends the person back to. The website uses its own address. */
+export const REDIRECT = onWeb ? siteAddress : 'http://127.0.0.1:8974/callback';
+// The website also needs Spotify's three scopes for playing sound in the page.
+const SCOPES = (onWeb ? 'streaming user-read-email user-read-private ' : '') + 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played';
 interface Token { access: string; until: number; refresh: string }
 export interface Device { id: string; name: string; type: string; is_active: boolean; is_restricted: boolean }
 export const useSpotify = create<{ on: boolean; busy: boolean; name: string; device: string; saved: Record<string, boolean> }>(() => ({ on: false, busy: false, name: '', device: '', saved: {} }));
 export class SpotifyError extends Error { constructor(message: string, readonly reason = '', readonly status = 0) { super(message); } }
+
+/** The sign-in is kept by the operating system on a computer. A browser keeps it for this site, or only until the tab closes. */
+const KEY = 'gatefold-spotify', PENDING = 'gatefold-spotify-signin';
+const vault = {
+  get: async () => { if (desktop) return desktop.secretGet(); try { return sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY) ?? ''; } catch { return ''; } },
+  set: async (v: string) => {
+    if (desktop) return desktop.secretSet(v);
+    try { const place = useSettings.getState().spotifyKeep ? localStorage : sessionStorage; sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); if (v) place.setItem(KEY, v); } catch { /* Storage is blocked, so the sign-in lasts until the page closes. */ }
+  },
+};
+export const validId = (id: string) => /^[0-9a-f]{32}$/i.test(id);
 
 let token: Token | null = null, refreshing: Promise<void> | null = null;
 const cache = new Map<string, unknown>();
@@ -27,7 +41,7 @@ async function askToken(body: Record<string, string>) {
   const j = await r.json().catch(() => ({})) as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string };
   if (!r.ok || !j.access_token) throw new SpotifyError(j.error === 'invalid_client' ? "Spotify doesn't know that Client ID. Copy it again from your Spotify dashboard." : 'Spotify needs you to connect again.', j.error ?? '', r.status);
   token = { access: j.access_token, until: Date.now() + (j.expires_in ?? 3600) * 1000 - 60_000, refresh: j.refresh_token ?? token?.refresh ?? '' };
-  await desktop?.secretSet(token.refresh);
+  await vault.set(token.refresh);
 }
 async function fresh(force = false) {
   if (!token) throw new SpotifyError('Connect Spotify first.');
@@ -36,6 +50,7 @@ async function fresh(force = false) {
   try { await refreshing; } catch (e) { if ((e as SpotifyError).status === 400) await disconnect(); throw e; }
 }
 
+export async function accessToken() { await fresh(); return token!.access; }
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T | null> {
   await fresh();
   const send = () => fetch(`https://api.spotify.com/v1${path}`, { method, headers: { authorization: `Bearer ${token!.access}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -59,6 +74,7 @@ export async function read<T>(path: string, keepMinutes = 5): Promise<T> {
 
 async function welcome() { const me = await api<{ display_name?: string; id: string }>('/me'); useSpotify.setState({ on: true, name: me?.display_name || me?.id || '' }); }
 export async function connect() {
+  if (onWeb) return leaveToSignIn();
   if (!desktop) return;
   const clientId = useSettings.getState().spotifyId, verifier = random(48), state = random(18);
   useSpotify.setState({ busy: true });
@@ -68,19 +84,51 @@ export async function connect() {
     if (!r.code || !r.redirect) throw new SpotifyError(r.error || "Spotify wasn't connected.");
     await askToken({ grant_type: 'authorization_code', code: r.code, redirect_uri: r.redirect, client_id: clientId, code_verifier: verifier });
     await welcome(); toast('Spotify is connected.');
-  } catch (e) { token = null; await desktop.secretSet(''); toast((e as Error).message, { bad: true }); }
+  } catch (e) { token = null; await vault.set(''); toast((e as Error).message, { bad: true }); }
   useSpotify.setState({ busy: false });
 }
+/** On the website the page itself goes to Spotify and comes back, because a phone may block a second window. */
+async function leaveToSignIn() {
+  const s = useSettings.getState(), verifier = random(48), state = random(18);
+  try { localStorage.setItem(PENDING, JSON.stringify({ verifier, state, clientId: s.spotifyId, keep: s.spotifyKeep, at: Date.now() })); }
+  catch { toast('This browser is blocking storage, so Spotify can\'t be connected here.', { bad: true }); return; }
+  const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  location.assign(`https://accounts.spotify.com/authorize?${new URLSearchParams({ client_id: s.spotifyId, response_type: 'code', redirect_uri: REDIRECT, code_challenge_method: 'S256', code_challenge: challenge, state, scope: SCOPES })}`);
+}
+/** Finishes a sign-in when Spotify sends the person back. Returns true if this visit was one. */
+export async function finishSignIn(): Promise<boolean> {
+  if (!onWeb) return false;
+  const q = new URLSearchParams(location.search), given = q.get('client') ?? '';
+  if (validId(given) && !useSettings.getState().spotifyId) useSettings.setState({ spotifyId: given });
+  if (!q.has('state') || !(q.has('code') || q.has('error'))) return false;
+  // Take the code out of the address straight away, so it isn't bookmarked or shared.
+  history.replaceState(null, '', `${location.pathname}#spotify`);
+  let p: { verifier: string; state: string; clientId: string; keep: boolean; at: number } | null = null;
+  try { p = JSON.parse(localStorage.getItem(PENDING) ?? 'null'); localStorage.removeItem(PENDING); } catch { /* Treated as no sign-in. */ }
+  // Only answer a sign-in that this browser started in the last ten minutes.
+  if (!p || p.state !== q.get('state') || Date.now() - p.at > 600_000) { toast('That sign-in is out of date. Connect Spotify again.', { bad: true }); return false; }
+  useSettings.setState({ spotifyId: p.clientId, spotifyKeep: p.keep });
+  // Kept in the address so a bookmark or home screen icon knows it too.
+  history.replaceState(null, '', `${location.pathname}?client=${p.clientId}#spotify`);
+  if (!q.get('code')) { toast("Spotify wasn't connected, because the request was turned down.", { bad: true }); return true; }
+  useSpotify.setState({ busy: true });
+  try { await askToken({ grant_type: 'authorization_code', code: q.get('code')!, redirect_uri: REDIRECT, client_id: p.clientId, code_verifier: p.verifier }); await welcome(); toast('Spotify is connected.'); }
+  catch (e) { token = null; await vault.set(''); toast((e as Error).message, { bad: true }); }
+  useSpotify.setState({ busy: false });
+  return true;
+}
+/** Opens Gatefold on another device with the Client ID filled in. It holds no password or sign-in. */
+export const deviceLink = () => `${siteAddress}?client=${useSettings.getState().spotifyId}`;
 /** Things to stop or forget when Spotify goes. */
 export const onDisconnect = new Set<() => void>();
 export async function disconnect() {
   onDisconnect.forEach((f) => f());
-  token = null; cache.clear(); await desktop?.secretSet('');
+  token = null; cache.clear(); await vault.set('');
   useSpotify.setState({ on: false, name: '', device: '', saved: {} });
 }
 /** Signs back in quietly when the app opens. */
 export async function resumeSpotify() {
-  const refresh = await desktop?.secretGet();
+  const refresh = await vault.get();
   if (!refresh || !useSettings.getState().spotifyId) return;
   token = { access: '', until: 0, refresh };
   // Trust the saved sign-in while offline, so Audius doesn't come and go with the connection.
