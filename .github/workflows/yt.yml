@@ -1,0 +1,14 @@
+name: YouTube check
+on: { push: { branches: [yt-check] } }
+jobs:
+  play:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - run: node e2e/yt-diag.mjs
+        continue-on-error: true
+      - run: xvfb-run -a node e2e/youtube-live.mjs
