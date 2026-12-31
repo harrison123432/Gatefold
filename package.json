@@ -1,0 +1,33 @@
+{
+  "name": "gatefold",
+  "version": "1.0.0",
+  "description": "A customisable music player",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "vite preview --port 4173",
+    "test:e2e": "node e2e/playback.mjs && node e2e/looks.mjs && node e2e/lyrics.mjs && node e2e/sizes.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.98.0",
+    "music-metadata": "^13.9.1",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright": "^1.63.0",
+    "typescript": "5.9",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
