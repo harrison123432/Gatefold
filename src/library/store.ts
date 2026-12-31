@@ -76,7 +76,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
     return { added, failed, lyrics, strays };
   },
   toggleLike: (t) => { get().keep(t); set((s) => ({ liked: s.liked.includes(t.id) ? s.liked.filter((x) => x !== t.id) : [t.id, ...s.liked] })); },
-  played: (id) => set((s) => ({ recent: [{ id, at: Date.now() }, ...s.recent.filter((r) => r.id !== id)].slice(0, 100), plays: { ...s.plays, [id]: (s.plays[id] ?? 0) + 1 } })),
+  played: (id) => { const v = get().tracks[id]; if (v?.source === 'youtube') void db.set('tracks', id, v).catch(() => {}); set((s) => ({ recent: [{ id, at: Date.now() }, ...s.recent.filter((r) => r.id !== id)].slice(0, 100), plays: { ...s.plays, [id]: (s.plays[id] ?? 0) + 1 } })); },
   skipped: (id) => set((s) => ({ skips: { ...s.skips, [id]: (s.skips[id] ?? 0) + 1 } })),
   listened: (n) => set((s) => ({ seconds: s.seconds + n })),
   addPlaylist: (name, trackIds = []) => { const id = crypto.randomUUID(); set((s) => ({ playlists: [...s.playlists, { id, name, description: '', trackIds, createdAt: Date.now() }] })); return id; },
@@ -94,7 +94,7 @@ export const useLibrary = create<LibraryState>((set, get) => ({
   searched: (q) => { q = q.trim(); if (q.length > 1) set((s) => ({ searches: [q, ...s.searches.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 10) })); },
   clearSearches: () => set({ searches: [] }),
   // Spotify's songs are never written to the library.
-  keep: (t) => { if (t.source === 'spotify') { get().keepLight(t); return; } if (get().tracks[t.id]) return; set((s) => ({ tracks: { ...s.tracks, [t.id]: t } })); db.set('tracks', t.id, t).catch(() => {}); },
+  keep: (t) => { if (t.source === 'spotify') { get().keepLight(t); return; } if (get().tracks[t.id]) { if (t.source === 'youtube') void db.set('tracks', t.id, get().tracks[t.id]).catch(() => {}); return; } set((s) => ({ tracks: { ...s.tracks, [t.id]: t } })); db.set('tracks', t.id, t).catch(() => {}); },
   keepLight: (t) => { if (!get().tracks[t.id]) set((s) => ({ tracks: { ...s.tracks, [t.id]: t } })); },
   download: async (t) => {
     if (!t.downloadable) throw new Error("This artist hasn't allowed downloads for that song.");
@@ -151,8 +151,9 @@ export async function computePeaks(t: Track) {
 }
 
 /* ---------- Views over the library ---------- */
-/** Spotify doesn't allow its songs to sit alongside another streaming service, so they have their own screen and Audius rests while Spotify is connected. */
-const shown = (t: Track, spotify: boolean) => t.source !== 'spotify' && !(spotify && t.source === 'audius' && !t.offline);
+/** Spotify doesn't allow its songs to sit alongside another streaming service, so they have their own screen and Audius rests while Spotify is connected.
+ *  YouTube songs live in Liked Songs, playlists and Recently Played, so the library stays the person's own files. */
+const shown = (t: Track, spotify: boolean) => t.source !== 'spotify' && t.source !== 'youtube' && !(spotify && t.source === 'audius' && !t.offline);
 export const visibleTracks = (s: LibraryState) => Object.values(s.tracks).filter((t) => shown(t, useSpotify.getState().on));
 export function useTracks(): Track[] {
   const tracks = useLibrary((s) => s.tracks), spotify = useSpotify((s) => s.on);
@@ -162,7 +163,7 @@ export const albumId = (t: Track) => `${t.albumArtist} / ${t.album}`;
 export function albumsOf(tracks: Track[]): Album[] {
   const map = new Map<string, Album>();
   for (const t of tracks) {
-    if (t.source === 'audius') continue;
+    if (t.source === 'audius' || t.source === 'youtube') continue;
     const id = albumId(t), a = map.get(id) ?? { id, name: t.album, artist: t.albumArtist, art: undefined, year: t.year, tracks: [], addedAt: 0 };
     a.tracks.push(t); a.art ??= t.art; a.addedAt = Math.max(a.addedAt, t.addedAt); map.set(id, a);
   }

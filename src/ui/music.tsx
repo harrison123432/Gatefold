@@ -12,7 +12,7 @@ import { AskText, bytes, clock, Confirm, IconButton, Menu, type MenuItem } from 
 export function Cover({ src, alt = '', className = '', round }: { src?: string; alt?: string; className?: string; round?: boolean }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [src]);
-  return <span className={`cover ${className}${round ? ' round' : ''}${src && /^https:\/\/[\w.-]*(scdn\.co|spotifycdn\.com)\//.test(src) ? ' sp' : ''}`}>{src && !bad ? <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} /> : <Music aria-hidden="true" />}</span>;
+  return <span className={`cover ${className}${round ? ' round' : ''}${src && /^https:\/\/[\w.-]*(scdn\.co|spotifycdn\.com)\//.test(src) ? ' sp' : ''}${src?.startsWith('https://i.ytimg.com/') ? ' yt' : ''}`}>{src && !bad ? <img src={src} alt={alt} loading="lazy" decoding="async" draggable={false} onError={() => setBad(true)} /> : <Music aria-hidden="true" />}</span>;
 }
 
 export function askNewPlaylist(tracks: Track[] = []) {
@@ -48,10 +48,11 @@ export function trackMenu(t: Track, extra: MenuItem[] = []): MenuItem[] {
     { label: 'Add to playlist', icon: ListPlus, run: () => openAddTo([t]) },
     { label: lib.liked.includes(t.id) ? tr('unlike') : tr('like'), icon: Heart, run: () => lib.toggleLike(t) },
     'line',
-    ...(t.source === 'audius' ? [] : [{ label: 'Go to album', icon: Disc3, run: () => ui.go('album', albumId(t)) }]),
+    ...(t.source === 'audius' || t.source === 'youtube' ? [] : [{ label: 'Go to album', icon: Disc3, run: () => ui.go('album', albumId(t)) }]),
     { label: 'Go to artist', icon: User, run: () => { lib.keep(t); ui.go('artist', t.artist); } },
     { label: 'Find lyrics', icon: Search, run: () => { lib.keep(t); openDialog(<LyricsEditor track={t} find />); } },
     { label: 'Edit lyrics', icon: MicVocal, run: () => { lib.keep(t); openDialog(<LyricsEditor track={t} />); } },
+    ...(t.source === 'youtube' ? [{ label: 'Open on YouTube', icon: ExternalLink, run: () => { window.open(t.url); } }] : []),
     ...extra,
   ];
   if (t.source === 'audius' && t.downloadable && !lib.tracks[t.id]?.offline) items.push({ label: 'Download', icon: Download, run: () => { toast(`Downloading ${t.title}…`); lib.download(t).then(() => toast(`${t.title} is ready offline.`)).catch((e: Error) => toast(e.message, { bad: true })); } });
@@ -66,7 +67,7 @@ export function LikeButton({ track, size = 18 }: { track: Track; size?: number }
 }
 export const SpotifyIcon = ({ size = 21 }: { size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" /></svg>;
 /** Spotify asks for its logo and a link back wherever one of its songs is shown. */
-export const SpotifyLink = ({ track }: { track: Track }) => (track.source === 'spotify' ? <a className="ib sp-link" href={track.url} target="_blank" rel="noreferrer" aria-label={`Open ${track.title} in Spotify`} title="Open in Spotify"><SpotifyIcon /></a> : null);
+export const SpotifyLink = ({ track }: { track: Track }) => (track.source === 'youtube' ? <a className="ib" href={track.url} target="_blank" rel="noreferrer" aria-label={`Open ${track.title} on YouTube`} title="Open on YouTube"><ExternalLink size={17} /></a> : track.source === 'spotify' ? <a className="ib sp-link" href={track.url} target="_blank" rel="noreferrer" aria-label={`Open ${track.title} in Spotify`} title="Open in Spotify"><SpotifyIcon /></a> : null);
 /** Bars that show which song is playing. Still when paused. */
 export const Bars = ({ on }: { on: boolean }) => <span className={`bars${on ? ' go' : ''}`} aria-hidden="true"><i /><i /><i /></span>;
 
@@ -94,7 +95,7 @@ export function TrackList({ tracks, numbered, showAlbum = true, onRemove, onMove
             <span className="tr-icon">{on && playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}</span>
           </button>
           <span className="tr-main"><span className="tr-title">{t.title}{(edits[t.id] ?? t.lyrics)?.synced && <MicVocal size={13} className="has-ly" aria-label="Has synced lyrics" />}</span><button className="link" onClick={() => goArtist(t)}>{t.artist}</button></span>
-          {showAlbum && <span className="tr-album">{t.source === 'audius' ? 'Audius' : <button className="link" onClick={() => (t.source === 'spotify' ? t.links?.album && useUi.getState().go('spotify', `album:${t.links.album}`) : useUi.getState().go('album', albumId(t)))}>{t.album}</button>}</span>}
+          {showAlbum && <span className="tr-album">{t.source === 'audius' ? 'Audius' : t.source === 'youtube' ? 'YouTube' : <button className="link" onClick={() => (t.source === 'spotify' ? t.links?.album && useUi.getState().go('spotify', `album:${t.links.album}`) : useUi.getState().go('album', albumId(t)))}>{t.album}</button>}</span>}
           <LikeButton track={t} />
           <span className="tr-time">{clock(t.duration)}</span>
           <Menu icon={MoreHorizontal} label={`More for ${t.title}`} items={() => trackMenu(t, [
@@ -122,7 +123,7 @@ export const artsOf = (tracks: Track[]) => [...new Set(tracks.map((t) => t.art).
 /** Artwork in the large player, in the style the theme asks for. */
 export function PlayerArt({ track, kind, playing, reduced }: { track?: Track; kind: 'sleeve' | 'vinyl' | 'disc' | 'tilt' | 'glow'; playing: boolean; reduced: boolean }) {
   // Spotify's covers have to be shown as they are: no cropping, spinning, tilting or blurring.
-  if (track?.source === 'spotify') kind = 'sleeve';
+  if (track?.source === 'spotify' || track?.source === 'youtube') kind = 'sleeve';
   const ref = useRef<HTMLDivElement>(null);
   const tilt = kind === 'tilt' && !reduced;
   const src = track?.art;

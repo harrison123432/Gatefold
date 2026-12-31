@@ -24,6 +24,6 @@ export async function session(name, { width = 1360, height = 860, mobile = false
   const tab = (n) => page.getByRole('tab', { name: n, exact: true }).first().click();
   const seconds = async () => { const [m, s] = (await page.locator('.dock .time').first().innerText()).split(':'); return +m * 60 + +s; };
   const frames = () => page.evaluate(() => window.gatefoldFrames.frames);
-  const end = async () => { check('no script errors', !errors.length, errors); await browser.close(); process.exitCode = failed ? 1 : 0; };
+  const end = async () => { check('no script errors', !errors.length, errors); await browser.close(); if (failed) process.exitCode = 1; };
   return { page, ctx, asked, check, soon, step, css, nav, tab, seconds, frames, end };
 }

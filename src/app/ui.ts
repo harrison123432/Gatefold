@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { ReactNode } from 'react';
 
-export type Screen = 'home' | 'search' | 'library' | 'playlists' | 'liked' | 'recent' | 'offline' | 'preferences' | 'studio' | 'album' | 'artist' | 'playlist' | 'mix' | 'spotify' | 'lyrics';
+export type Screen = 'home' | 'search' | 'library' | 'playlists' | 'liked' | 'recent' | 'offline' | 'preferences' | 'studio' | 'album' | 'artist' | 'playlist' | 'mix' | 'spotify' | 'youtube' | 'lyrics';
 export interface Route { screen: Screen; arg?: string }
 interface Toast { id: number; text: string; bad?: boolean; action?: { label: string; run(): void } }
 interface UiState {

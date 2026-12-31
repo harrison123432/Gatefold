@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Download, FileUp, Loader2, Search, Timer, Undo2 } from 'lucide-react';
-import { engine } from '../audio/engine';
-import { useCurrent, usePlayer } from '../audio/player';
+import { heardTime, useCurrent, usePlayer } from '../audio/player';
 import { saveFile } from '../app/save';
 import { useSettings } from '../app/settings';
 import { closeDialog, toast } from '../app/ui';
 import { lyricsFor, useLibrary } from '../library/store';
 import type { LyricLine, Track } from '../library/types';
-import { browseLyrics, cleanTitle, lyricsOf, mainArtist, type Found } from '../providers/lrclib';
+import { asSong, browseLyrics, cleanTitle, lyricsOf, mainArtist, type Found } from '../providers/lrclib';
 import { Button, clock, Dialog, pickFiles } from '../ui/kit';
 import { parseLyrics, syllables, toLrc } from './lrc';
 
@@ -29,7 +28,7 @@ export function LyricsEditor({ track, find = false }: { track: Track; find?: boo
     const lines: LyricLine[] = rows.map((r, i) => { const mine = taps.map((x, k) => ({ ...x, t: at[k] })).filter((x) => x.line === i); return { t: mine[0].t, end: 0, text: r.text, words: bySyllable ? mine.map((x) => ({ t: x.t, d: 0, text: x.text, join: x.join })) : undefined }; });
     change(toLrc({ synced: true, source: '', lines })); setView('edit'); toast(bySyllable ? 'Every syllable is timed. Save to keep them.' : 'All lines are timed. Save to keep them.');
   };
-  const tap = () => { const next = [...stamps, engine.time]; if (next.length < taps.length) setStamps(next); else finish(next); };
+  const tap = () => { const next = [...stamps, heardTime()]; if (next.length < taps.length) setStamps(next); else finish(next); };
   if (view === 'time') {
     const at = taps[stamps.length], first = taps.findIndex((x) => x.line === at.line);
     return <Dialog title="Time the lyrics" onClose={() => setView('edit')}>
@@ -52,7 +51,8 @@ export function LyricsEditor({ track, find = false }: { track: Track; find?: boo
   </Dialog>;
 }
 
-function Browse({ track, pick, back }: { track: Track; pick(f: Found): void; back(): void }) {
+function Browse({ track: given, pick, back }: { track: Track; pick(f: Found): void; back(): void }) {
+  const track = asSong(given);
   const [q, setQ] = useState(() => `${/^unknown artist$/i.test(track.artist) ? '' : mainArtist(track.artist)} ${cleanTitle(track.title, track.artist)}`.trim()), [s, set] = useState<{ busy: boolean; list?: Found[]; error?: string }>({ busy: false });
   const go = async () => { if (!q.trim()) return; set({ busy: true }); try { set({ busy: false, list: await browseLyrics(q.trim(), track.duration) }); } catch (e) { set({ busy: false, error: (e as Error).message }); } };
   const [started, start] = useState(false); if (!started) { start(true); queueMicrotask(() => void go()); }

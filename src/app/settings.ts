@@ -2,7 +2,12 @@ import { create } from 'zustand';
 import { db, saveSoon } from '../library/db';
 
 export type Language = 'en' | 'es' | 'fr' | 'de' | 'pt' | 'it' | 'nl' | 'pl' | 'tr' | 'uk' | 'ja';
+export type MainSource = 'spotify' | 'youtube';
 export const defaults = {
+  /** What Search and Home use. Chosen once and remembered. */
+  main: 'spotify' as MainSource,
+  /** The person's own YouTube Data API key. Left out of backups. */
+  youtubeKey: '',
   language: 'en' as Language,
   startScreen: 'home' as 'home' | 'search' | 'library' | 'liked' | 'studio',
   startup: 'remember' as 'fresh' | 'remember',
@@ -20,6 +25,8 @@ export const defaults = {
   findLyrics: true,
   /** The Client ID of the person's own Spotify developer app. It isn't a secret. */
   spotifyId: '',
+  /** On the website: stay signed in after the tab closes. */
+  spotifyKeep: true,
   discordOn: false,
   discordId: '',
 };
@@ -28,7 +35,7 @@ export const useSettings = create<Settings & { update(p: Partial<Settings>): voi
 export const settingsData = (): Settings => { const s = useSettings.getState(); return Object.fromEntries(Object.keys(defaults).map((k) => [k, s[k as keyof Settings]])) as Settings; };
 
 const ALLOWED: Partial<Record<keyof Settings, readonly unknown[]>> = {
-  language: ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'uk', 'ja'], startScreen: ['home', 'search', 'library', 'liked', 'studio'], startup: ['fresh', 'remember'], repeat: ['off', 'all', 'one'],
+  language: ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'uk', 'ja'], startScreen: ['home', 'search', 'library', 'liked', 'studio'], startup: ['fresh', 'remember'], repeat: ['off', 'all', 'one'], main: ['spotify', 'youtube'],
   reducedMotion: ['system', 'on', 'off'], performance: ['smooth', 'balanced', 'saver'],
 };
 const LIMITS: Partial<Record<keyof Settings, [number, number]>> = { startVolume: [0, 100], crossfade: [0, 12], renderScale: [40, 100] };

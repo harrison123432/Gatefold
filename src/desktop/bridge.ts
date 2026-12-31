@@ -1,11 +1,9 @@
 import { create } from 'zustand';
-import { engine } from '../audio/engine';
-import { usePlayer, useProgress } from '../audio/player';
+import { usePlayer, useProgress, heardTime } from '../audio/player';
 import { useSettings } from '../app/settings';
 import { toast } from '../app/ui';
 import { useLibrary } from '../library/store';
 import { useTheme } from '../theme/store';
-import { resumeSpotify } from '../providers/spotify';
 import { desktop, type Update } from './api';
 
 export { desktop };
@@ -18,7 +16,6 @@ export function startDesktop() {
   document.documentElement.dataset.desktop = d.platform;
   const bar = () => d.setTitleBar(useTheme.getState().theme.colors.textMuted);
   bar(); useTheme.subscribe((a, b) => { if (a.theme.colors.textMuted !== b.theme.colors.textMuted) bar(); });
-  void resumeSpotify();
   d.onUpdate((s) => {
     useDesktop.setState((o) => ({ update: { ...o.update, ...s } }));
     if (s.state === 'ready') toast(`Gatefold ${s.version ?? ''} is ready to install.`, { action: { label: 'Restart now', run: () => d.installUpdate() } });
@@ -30,7 +27,7 @@ export function startDesktop() {
     const { discordOn, discordId } = useSettings.getState(), p = usePlayer.getState(), t = useLibrary.getState().tracks[p.queue[p.index]];
     if (!discordOn || !/^\d{17,20}$/.test(discordId)) { if (last) { last = ''; await d.setPresence({ id: '' }); } useDesktop.setState({ discord: '' }); return; }
     // Spotify has its own Discord link, so its songs aren't announced twice.
-    const live = p.playing && !p.loading && t && t.source !== 'spotify', start = Date.now() - (engine.time / p.rate) * 1000, len = useProgress.getState().duration;
+    const live = p.playing && !p.loading && t && t.source !== 'spotify', start = Date.now() - (heardTime() / p.rate) * 1000, len = useProgress.getState().duration;
     const key = live ? `${discordId}|${t.id}|${p.rate}|${Math.round(start / 3000)}` : `${discordId}|idle`;
     if (key === last) return;
     last = key;

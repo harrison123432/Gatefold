@@ -4,7 +4,7 @@ import { engine } from '../audio/engine';
 import { useCurrent, usePlayer } from '../audio/player';
 import { t, type TextKey } from '../app/i18n';
 import { chooseMusic } from '../app/importMusic';
-import { desktop } from '../desktop/api';
+import { canSpotify } from '../web/host';
 import { useVisible } from '../app/motion';
 import { useUi } from '../app/ui';
 import { EffectCanvas, useArtColors } from '../background/Backdrop';
@@ -15,6 +15,9 @@ import { backgroundFields } from '../theme/schema';
 import { useStation, type Blend } from '../station/station';
 import { useSpotify } from '../providers/spotify';
 import { useSettings } from '../app/settings';
+import { useMain } from '../providers/main';
+import { SpotifyShelves } from './Spotify';
+import { YouTubeFront } from './YouTube';
 import { Button, Choice, clock, IconButton } from '../ui/kit';
 import { artsOf, Cover, PlayFab, SpotifyLink, Tile } from '../ui/music';
 import { Seek, useCurrentLine, useLook } from '../ui/Player';
@@ -26,11 +29,12 @@ export function Home() {
   const save = (s: HomeSection[]) => useTheme.getState().set('home.sections', s);
   const move = (from: number, to: number) => { if (to < 0 || to >= sections.length) return; const s = [...sections]; s.splice(to, 0, ...s.splice(from, 1)); save(s); };
   const change = (i: number, p: Partial<HomeSection>) => save(sections.map((s, k) => (k === i ? { ...s, ...p } : s)));
-  const tracks = useTracks(), hour = new Date().getHours();
+  const main = useMain(), tracks = useTracks(), recent = useLibrary((s) => s.recent.length > 0), hour = new Date().getHours();
   return <div className="page home">
     <header className="page-head"><h1>{hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}</h1><Button kind="quiet" icon={LayoutGrid} aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? t('done') : t('arrange')}</Button></header>
     {edit && <p className="muted">Drag sections or use the arrows to reorder them. The layout is saved in your profile.</p>}
-    {!tracks.length && !edit ? <Welcome /> : <div className="home-grid">{sections.map((s, i) => (edit || s.visible) && (
+    {!edit && main === 'spotify' && <SpotifyShelves quiet />}{!edit && main === 'youtube' && <YouTubeFront />}
+    {!tracks.length && !(main === 'youtube' && recent) && !edit ? !main && <Welcome /> : <div className="home-grid">{sections.map((s, i) => (edit || s.visible) && (
       <section key={s.id} className={`home-sec size-${s.size}${edit ? ' editing' : ''}${s.visible ? '' : ' off'}`} aria-label={HOME_SECTIONS[s.id]} draggable={edit}
         onDragStart={() => { drag.current = i; }} onDragOver={(e) => edit && e.preventDefault()} onDrop={(e) => { if (edit && drag.current >= 0) { e.preventDefault(); move(drag.current, i); drag.current = -1; } }}>
         {edit && <div className="sec-tools"><GripVertical size={18} /><b>{t(TITLES[s.id])}</b>
@@ -46,14 +50,15 @@ export function Home() {
 function Welcome() {
   const spotify = useSpotify((s) => s.on), online = useSettings((s) => s.online), go = useUi((s) => s.go);
   return <section className="welcome"><h2>Add your music</h2><p>Pick MP3, FLAC, WAV or other audio files, or drop them anywhere in this window. Gatefold finds synced lyrics for them.</p>
-    <div className="toolbar"><Button icon={Plus} onClick={chooseMusic}>{t('add')}</Button>{desktop && <Button kind="quiet" onClick={() => go('spotify')}>{spotify ? 'Open Spotify music' : 'Connect Spotify'}</Button>}{online && !spotify && <Button kind="quiet" onClick={() => go('search')}>Search Audius</Button>}</div></section>;
+    <div className="toolbar"><Button icon={Plus} onClick={chooseMusic}>{t('add')}</Button>{canSpotify && <Button kind="quiet" onClick={() => go('spotify')}>Connect Spotify</Button>}{online && !spotify && <Button kind="quiet" onClick={() => go('search')}>Search Audius</Button>}</div></section>;
 }
 
 function Section({ id, size, edit }: { id: HomeId; size: HomeSize; edit: boolean }) {
+  const youtube = useMain() === 'youtube';
   const tracks = useTracks(), lib = useLibrary(), go = useUi((s) => s.go);
   const n = size === 'half' ? 4 : size === 'full' ? 8 : 24;
   const tiles = useMemo(() => {
-    const albums = () => albumsOf(tracks), byId = new Map(tracks.map((x) => [x.id, x]));
+    const albums = () => albumsOf(tracks), byId = new Map([...tracks, ...(youtube ? Object.values(lib.tracks).filter((x) => x.source === 'youtube') : [])].map((x) => [x.id, x]));
     switch (id) {
       case 'recent': return lib.recent.map((r) => byId.get(r.id)).filter((x) => !!x).slice(0, n).map((x) => ({ key: x.id, title: x.title, sub: x.artist, art: x.art, tracks: [x], open: () => { usePlayer.getState().playFrom([x]); } }));
       case 'artists': return artistsOf(tracks, lib.plays, lib.artistPhotos).sort((a, b) => b.plays - a.plays || b.tracks.length - a.tracks.length).slice(0, n).map((a) => ({ key: a.name, title: a.name, sub: `${a.tracks.length} ${a.tracks.length === 1 ? 'song' : 'songs'}`, art: a.art, round: true, tracks: a.tracks, open: () => go('artist', a.name) }));
@@ -62,7 +67,7 @@ function Section({ id, size, edit }: { id: HomeId; size: HomeSize; edit: boolean
       case 'albums': return albums().filter((a) => a.tracks.length > 1).sort((a, b) => b.tracks.reduce((s, x) => s + (lib.plays[x.id] ?? 0), 0) - a.tracks.reduce((s, x) => s + (lib.plays[x.id] ?? 0), 0)).slice(0, n).map((a) => ({ key: a.id, title: a.name, sub: a.artist, art: a.art, tracks: a.tracks, open: () => go('album', a.id) }));
       default: return [];
     }
-  }, [id, tracks, lib.recent, lib.plays, lib.artistPhotos, lib.liked, n]);
+  }, [id, tracks, youtube, lib.recent, lib.plays, lib.artistPhotos, lib.liked, n]);
   if (id === 'now') return <OnNow large={size === 'large'} />;
   if (id === 'station') return <StationPanel />;
   if (id === 'widgets') return <Widgets edit={edit} />;
