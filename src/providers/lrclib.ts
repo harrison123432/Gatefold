@@ -69,7 +69,17 @@ async function ask(params: Record<string, string>): Promise<Raw[]> {
   const list: unknown = await res.json();
   return Array.isArray(list) ? list as Raw[] : [];
 }
-export async function findLyrics(t: Track): Promise<Lyrics | null> {
+/** A video's name usually holds both artist and title, so they are read out of it for the lyrics search only. */
+export function asSong(t: Track): Track {
+  if (t.source !== 'youtube') return t;
+  const channel = t.artist.replace(/\s+-\s+Topic$/i, '').replace(/\s*(VEVO|Official|Music)$/i, '').trim() || t.artist, cut = /^(.{1,80}?)\s+[-–—|]\s+(.+)$/.exec(t.title);
+  if (!cut) return { ...t, artist: channel, album: '' };
+  const [, a, b] = cut, flat = (s: string) => plain(s).replaceAll(' ', '');
+  // Some channels put their own name second.
+  return flat(b) === flat(channel) ? { ...t, artist: channel, title: a, album: '' } : { ...t, artist: a, title: b, album: '' };
+}
+export async function findLyrics(given: Track): Promise<Lyrics | null> {
+  const t = asSong(given);
   const title = cleanTitle(t.title, t.artist), who = mainArtist(t.artist);
   const first = pickLyrics(await ask({ track_name: title, ...(unknown(t.artist) ? {} : { artist_name: who }) }), t);
   if (first?.synced || first?.source === 'Instrumental' || unknown(t.artist)) return first;

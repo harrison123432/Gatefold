@@ -7,6 +7,9 @@ import { t } from '../app/i18n';
 import { openDialog, toast, useUi } from '../app/ui';
 import { desktop, useDesktop } from '../desktop/bridge';
 import { useSpotify } from '../providers/spotify';
+import { setMain } from '../providers/main';
+import { canYouTube, validKey } from '../providers/youtube';
+import { canSpotify } from '../web/host';
 import { persistent } from '../library/db';
 import { restoreUserData, userData } from '../library/store';
 import { activeProfile, allProfiles, backupThemes, restoreThemes, useTheme } from '../theme/store';
@@ -21,7 +24,7 @@ const Range = ({ label, value, min, max, step, unit, hint, onChange }: { label: 
 
 async function backup() {
   const { artistPhotos: _, ...library } = userData();
-  const ok = await saveFile(`Gatefold-backup-${new Date().toLocaleDateString('sv')}.json`, JSON.stringify({ format: 'gatefold-backup', version: 1, settings: settingsData(), themes: backupThemes(), library }));
+  const ok = await saveFile(`Gatefold-backup-${new Date().toLocaleDateString('sv')}.json`, JSON.stringify({ format: 'gatefold-backup', version: 1, settings: { ...settingsData(), youtubeKey: '' }, themes: backupThemes(), library }));
   if (ok) toast('Backup saved.');
 }
 function restore() {
@@ -29,19 +32,26 @@ function restore() {
     if (!f) return;
     let b: { format?: string; settings?: unknown; themes?: unknown; library?: unknown };
     try { b = JSON.parse(await f.text()); if (b?.format !== 'gatefold-backup') throw 0; } catch { toast("That file isn't a Gatefold backup.", { bad: true }); return; }
-    openDialog(<Confirm title="Restore this backup?" action="Restore" onDone={() => { try { restoreThemes(b.themes); restoreSettings(b.settings); restoreUserData(b.library); toast('Backup restored.'); } catch { toast('Part of that backup was damaged, so not everything was restored.', { bad: true }); } }}>Your settings, playlists and likes will be replaced by the ones in the backup. Your current profiles are kept, and your music files are not touched.</Confirm>);
+    openDialog(<Confirm title="Restore this backup?" action="Restore" onDone={() => { try { restoreThemes(b.themes); { const { youtubeKey } = useSettings.getState(); restoreSettings(b.settings); useSettings.setState({ youtubeKey }); } restoreUserData(b.library); toast('Backup restored.'); } catch { toast('Part of that backup was damaged, so not everything was restored.', { bad: true }); } }}>Your settings, playlists and likes will be replaced by the ones in the backup. Your current profiles are kept, and your music files are not touched.</Confirm>);
   });
 }
 
 const UPDATE = { idle: 'Checks by itself every few hours.', checking: 'Checking…', latest: 'You have the latest version.', downloading: 'Downloading the new version…', ready: 'A new version is ready.', error: "The update check didn't work. It will try again later.", unavailable: 'Updates only work in the installed app.' };
 function DesktopPart() {
-  const s = useSettings(), { update, discord } = useDesktop(), spotify = useSpotify(), bad = s.discordId !== '' && !/^\d{17,20}$/.test(s.discordId);
+  const s = useSettings(), { update, discord } = useDesktop(), bad = s.discordId !== '' && !/^\d{17,20}$/.test(s.discordId);
   return <Part title="Desktop app">
     <div className="field row"><span>Gatefold {desktop!.version}<small role="status">{UPDATE[update.state]}{update.state === 'downloading' && update.percent ? ` ${update.percent}%` : ''}</small></span>{update.state === 'ready' ? <Button onClick={() => desktop!.installUpdate()}>Restart and update</Button> : <Button kind="quiet" disabled={update.state === 'checking' || update.state === 'downloading'} onClick={() => void desktop!.checkForUpdates()}>Check for updates</Button>}</div>
-    <div className="field row"><span>Spotify<small>{spotify.on ? `Connected${spotify.name ? ` as ${spotify.name}` : ''}` : 'Not connected'}</small></span><Button kind="quiet" onClick={() => useUi.getState().go('spotify')}>{spotify.on ? 'Open' : 'Set up'}</Button></div>
     <Toggle label="Show what I'm playing on Discord" hint="People who can see your Discord profile will see the song" value={s.discordOn} onChange={(discordOn) => s.update({ discordOn })} />
     {s.discordOn && <><label className="field"><span>Discord application ID</span><input inputMode="numeric" placeholder="17 to 20 digits" value={s.discordId} onChange={(e) => s.update({ discordId: e.target.value.trim() })} /></label>
       <p className="muted" role="status">{bad ? 'That should be 17 to 20 digits.' : !s.discordId ? 'Make a free application called Gatefold at discord.com/developers, then copy its Application ID here.' : discord || 'Play a song to connect.'}</p></>}
+  </Part>;
+}
+
+function MusicPart() {
+  const s = useSettings(), spotify = useSpotify((x) => x.on), youtube = s.main === 'youtube', go = useUi.getState().go;
+  return <Part title="Music">
+    <Choice label="Main source" hint="Search and Home use this one. Your own files always work" value={s.main} options={opts({ spotify: 'Spotify', youtube: 'YouTube' })} onChange={(m) => { setMain(m); if (m === 'youtube' && !validKey(s.youtubeKey)) go('youtube'); }} />
+    <div className="field row"><span>{youtube ? 'YouTube' : 'Spotify'}<small>{youtube ? (validKey(s.youtubeKey) ? 'Ready. The video stays on screen, with lyrics beside it' : 'Needs a free key first') : spotify ? 'Connected. Spotify shows lyrics in its own app only' : 'Not connected'}</small></span><Button kind="quiet" onClick={() => go(youtube ? 'youtube' : 'spotify')}>{youtube ? (validKey(s.youtubeKey) ? 'Change key' : 'Set up') : spotify ? 'Open' : 'Set up'}</Button></div>
   </Part>;
 }
 
@@ -55,6 +65,7 @@ export function SettingsScreen() {
       <Choice label="When Gatefold opens" value={s.startup} options={opts({ remember: 'Resume last song', fresh: 'Start fresh' })} onChange={(startup) => up({ startup })} />
       <Range label="Default volume" hint="Used when starting fresh" value={s.startVolume} min={0} max={100} unit="%" onChange={(startVolume) => up({ startVolume })} />
     </Part>
+    {(canSpotify || canYouTube) && <MusicPart />}
     <Part title="Appearance">
       <Choice label="Active profile" value={active.id} options={allProfiles(th).map((p) => ({ value: p.id, name: p.name }))} onChange={(id) => th.apply(id)} />
       <Control path="motion.enabled" field={sections.motion.enabled} /><Control path="lyrics.style" field={sections.lyrics.style} />

@@ -15,7 +15,7 @@ export const REDIRECT = onWeb ? siteAddress : 'http://127.0.0.1:8974/callback';
 const SCOPES = (onWeb ? 'streaming user-read-email user-read-private ' : '') + 'user-read-playback-state user-modify-playback-state user-read-currently-playing user-library-read user-library-modify playlist-read-private playlist-read-collaborative user-top-read user-read-recently-played';
 interface Token { access: string; until: number; refresh: string }
 export interface Device { id: string; name: string; type: string; is_active: boolean; is_restricted: boolean }
-export const useSpotify = create<{ on: boolean; busy: boolean; name: string; device: string; saved: Record<string, boolean> }>(() => ({ on: false, busy: false, name: '', device: '', saved: {} }));
+export const useSpotify = create<{ on: boolean; busy: boolean; name: string; device: string; saved: Record<string, boolean>; resting: boolean }>(() => ({ on: false, resting: false, busy: false, name: '', device: '', saved: {} }));
 export class SpotifyError extends Error { constructor(message: string, readonly reason = '', readonly status = 0) { super(message); } }
 
 /** The sign-in is kept by the operating system on a computer. A browser keeps it for this site, or only until the tab closes. */
@@ -72,7 +72,7 @@ export async function read<T>(path: string, keepMinutes = 5): Promise<T> {
   const v = (await api<T>(path)) as T; cache.set(path, { at: Date.now(), v }); return v;
 }
 
-async function welcome() { const me = await api<{ display_name?: string; id: string }>('/me'); useSpotify.setState({ on: true, name: me?.display_name || me?.id || '' }); }
+async function welcome() { if (useSettings.getState().main !== 'spotify') useSettings.getState().update({ main: 'spotify' }); const me = await api<{ display_name?: string; id: string }>('/me'); useSpotify.setState({ on: true, resting: false, name: me?.display_name || me?.id || '' }); }
 export async function connect() {
   if (onWeb) return leaveToSignIn();
   if (!desktop) return;
@@ -124,15 +124,22 @@ export const onDisconnect = new Set<() => void>();
 export async function disconnect() {
   onDisconnect.forEach((f) => f());
   token = null; cache.clear(); await vault.set('');
-  useSpotify.setState({ on: false, name: '', device: '', saved: {} });
+  useSpotify.setState({ on: false, resting: false, name: '', device: '', saved: {} });
+}
+/** Steps aside for YouTube, but stays signed in for when it's wanted again. */
+export function restSpotify() {
+  if (!useSpotify.getState().on) return;
+  onDisconnect.forEach((f) => f());
+  cache.clear(); useSpotify.setState({ on: false, resting: true, device: '', saved: {} });
 }
 /** Signs back in quietly when the app opens. */
 export async function resumeSpotify() {
   const refresh = await vault.get();
   if (!refresh || !useSettings.getState().spotifyId) return;
+  if (useSettings.getState().main !== 'spotify') { useSpotify.setState({ resting: true }); return; }
   token = { access: '', until: 0, refresh };
   // Trust the saved sign-in while offline, so Audius doesn't come and go with the connection.
-  useSpotify.setState({ on: true });
+  useSpotify.setState({ on: true, resting: false });
   await welcome().catch(() => {});
 }
 

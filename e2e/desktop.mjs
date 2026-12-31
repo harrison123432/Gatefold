@@ -100,8 +100,9 @@ try {
   await shot('spotify');
 
   /* Spotify playback */
-  await page.getByLabel('Search Spotify').fill('test'); await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Play Test song 1 by Test artist' }).click();
+  await nav('Home'); check('home shows Spotify', await soon(() => page.getByRole('heading', { name: 'Your playlists' }).isVisible())); await shot('home-spotify');
+  await nav('Search'); await page.getByRole('combobox').fill('test'); check('one search box finds Spotify songs by itself', await soon(() => page.getByRole('region', { name: 'Spotify results' }).getByText('Test song 1').first().isVisible(), 6000)); await shot('search');
+  await page.getByRole('button', { name: 'Play Test song 1 by Test artist' }).first().click();
   check('song is sent to the Spotify app', await soon(() => sp.playing && sp.uris[0] === 'spotify:track:t1'));
   check('own song stopped', await page.evaluate(() => [...document.querySelectorAll('audio')].every((e) => e.paused)));
   check('time moves', await soon(async () => (await page.locator('.dock .time').first().innerText()) >= '0:02'));
@@ -122,7 +123,11 @@ try {
   await nav('Your library'); check('library has no Spotify songs', (await page.getByText('Test song 2').count()) === 0);
   await page.locator('.tr-play').first().click().catch(async () => { await page.getByRole('tab', { name: 'Songs' }).click(); await page.locator('.tr-play').first().click(); });
   check('playing my own song pauses Spotify', await soon(() => !sp.playing));
-  await nav('Spotify'); await page.getByRole('button', { name: /^Disconnect/ }).click();
+  /* One main source at a time */
+  const source = (n) => page.locator('label', { has: page.getByRole('radio', { name: n, exact: true }) }).last().click();
+  await nav('Settings'); await source('YouTube'); await nav('Spotify'); check('Spotify rests while YouTube is the main source', await soon(() => page.getByRole('heading', { name: 'Spotify is resting' }).isVisible()));
+  await page.getByRole('button', { name: 'Use Spotify instead' }).click(); check('Spotify comes back without signing in again', await soon(() => page.getByRole('heading', { name: 'Your playlists' }).isVisible(), 6000));
+  await page.getByRole('button', { name: /^Disconnect/ }).click();
   check('disconnects', await soon(() => page.getByRole('heading', { name: 'Connect Spotify' }).isVisible()));
   check('no script errors', !errors.length, errors);
 } catch (e) { check('ran to the end', false, e.message.slice(0, 500)); await page.screenshot({ path: '/tmp/fail-desktop.png' }).catch(() => {}); }

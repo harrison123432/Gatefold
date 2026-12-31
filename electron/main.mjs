@@ -12,7 +12,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'gatefold', privileges: { standa
 app.setAppUserModelId('app.gatefold.player');
 if (process.env.GATEFOLD_DATA) app.setPath('userData', process.env.GATEFOLD_DATA);
 
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: data: https:; object-src 'none'; base-uri 'none'; frame-src 'none'; form-action 'none'";
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.youtube.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: data: https:; object-src 'none'; base-uri 'none'; frame-src https://www.youtube.com; form-action 'none'";
 const discord = new Discord();
 let win = null;
 
@@ -92,6 +92,8 @@ else {
     const allowed = ['fullscreen', 'speaker-selection', 'clipboard-sanitized-write'];
     session.defaultSession.setPermissionRequestHandler((_w, p, done) => done(allowed.includes(p)));
     session.defaultSession.setPermissionCheckHandler((_w, p) => allowed.includes(p));
+    // YouTube's player has to be told which app it is in, and pages with an address of our own don't say. https://developers.google.com/youtube/terms/required-minimum-functionality
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['https://www.youtube.com/*'] }, (d, done) => done({ requestHeaders: { ...d.requestHeaders, Referer: d.requestHeaders.Referer?.startsWith('http') ? d.requestHeaders.Referer : 'https://app.gatefold.player/' } }));
     wire(); create();
   });
 }

@@ -49,6 +49,14 @@ jobs:
           if (-not $exe) { throw 'Gatefold was not installed' }
           $env:APP = $exe.FullName; $env:SHOTS = 'shots'; New-Item -ItemType Directory -Force shots | Out-Null
           node e2e/desktop.mjs
+      # Depends on YouTube itself, so it reports without stopping a release.
+      - name: Play a real YouTube video on Windows
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:APP = (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Gatefold.exe | Select-Object -First 1).FullName; $env:SHOTS = 'shots'
+          node e2e/youtube-live.mjs
       - uses: actions/upload-artifact@v4
         if: always() && runner.os == 'Windows'
         with: { name: windows-screenshots, path: shots }
