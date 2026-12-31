@@ -73,6 +73,7 @@ export const usePlayer = create<PlayerState>((set, get) => {
       if (mine !== ticket || (e as Error).name === 'AbortError') return;
       set({ loading: false, playing: false });
       if ((e as Error).name === 'NotAllowedError') toast('Press play to start the music.');
+      else if (t.source === 'audius' && !t.offline) fail(`${t.title} couldn't be streamed from Audius. Check your connection and try again.`);
       else fail((e as Error).name === 'NotSupportedError' ? `${t.title} can't be played in this browser.` : ((e as Error).message || `${t.title} couldn't be played.`));
     }
   };
