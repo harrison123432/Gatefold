@@ -96,7 +96,7 @@ export function Backdrop({ bg, track, covered = false, screen = '', motionOn }: 
   const themeOn = useTheme((s) => (s.trying ?? s).theme.motion.enabled), on = motionOn ?? themeOn;
   const photo = useLibrary((s) => (track ? s.artistPhotos[track.artist] : undefined));
   // Spotify's covers can't be blurred or animated, so its songs lend a background their colours instead.
-  const cover = track?.source === 'spotify' ? undefined : track?.art, art = bg.base === 'artist' ? (photo ?? cover) : cover;
+  const cover = track?.source === 'spotify' || track?.source === 'youtube' ? undefined : track?.art, art = bg.base === 'artist' ? (photo ?? cover) : cover;
   const synced = useArtColors(bg.syncArt ? track?.art : undefined);
   const video = useMedia(bg.base === 'video' ? bg.video : '');
   const running = bg.animate && on && awake && !covered;

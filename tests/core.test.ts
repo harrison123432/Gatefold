@@ -70,7 +70,8 @@ describe('test songs', () => {
   });
 });
 
-import { alike, cleanTitle, mainArtist, pickLyrics } from '../src/providers/lrclib';
+import { alike, asSong, cleanTitle, mainArtist, pickLyrics } from '../src/providers/lrclib';
+import { seconds, toVideo } from '../src/providers/youtube';
 import { searchLyrics, statusOf } from '../src/lyrics/finder';
 import { withoutBuiltIn } from '../src/library/store';
 describe('finding lyrics', () => {
@@ -132,4 +133,16 @@ describe('endless station', () => {
 describe('Spotify', () => {
   it('skips songs that cannot be played', () => { const r = { id: '1', uri: 'spotify:track:1', name: 'x', duration_ms: 1000 }; expect(toTracks([r, null, { ...r, is_local: true }, { ...r, type: 'episode' }, { ...r, is_playable: false }]).length).toBe(1); });
   it('finds the song Spotify is on', () => { const q = ['a', 'b', 'a', 'c'], n = (id: string) => id.toUpperCase(); expect(locate(q, 1, { id: 'a', name: '' }, n)).toBe(2); expect(locate(q, 1, { id: 'zz', name: 'A' }, n)).toBe(2); expect(locate(q, 1, { id: 'zz', name: 'other' }, n)).toBe(-1); });
+});
+
+describe('YouTube', () => {
+  it('reads lengths', () => { expect(seconds('PT3M20S')).toBe(200); expect(seconds('PT1H2M')).toBe(3720); expect(seconds('P0D')).toBe(0); });
+  it('finds the artist and title in a video name, for lyrics only', () => {
+    const v = (title: string, artist: string) => { const s = asSong({ source: 'youtube', title, artist, duration: 1 } as never); return [s.artist, cleanTitle(s.title, s.artist)]; };
+    expect(v('Coldplay - Clocks (Official Video)', 'Coldplay')).toEqual(['Coldplay', 'Clocks']);
+    expect(v('Clocks', 'Coldplay - Topic')).toEqual(['Coldplay', 'Clocks']);
+    expect(v('Halo', 'beyonceVEVO')).toEqual(['beyonce', 'Halo']);
+    expect(v('Night Bus - Test Artist', 'Test Artist')).toEqual(['Test Artist', 'Night Bus']);
+  });
+  it('drops live streams, which have no length', () => { expect(toVideo({ id: 'a', snippet: { title: 'Live' }, contentDetails: { duration: 'P0D' } })).toBeNull(); });
 });

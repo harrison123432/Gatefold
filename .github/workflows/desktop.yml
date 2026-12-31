@@ -27,12 +27,8 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, flag: --win }
-          - { os: macos-latest, flag: --mac }
           - { os: ubuntu-latest, flag: --linux }
     runs-on: ${{ matrix.os }}
-    # Free Mac machines are often unavailable, so a Mac problem doesn't hold up the others.
-    timeout-minutes: 30
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,10 +57,8 @@ jobs:
           name: gatefold-${{ matrix.os }}
           path: |
             release/*.exe
-            release/*.dmg
             release/*.AppImage
             release/*.deb
-            release/*.zip
             release/*.blockmap
             release/latest*.yml
           if-no-files-found: error
@@ -83,4 +77,28 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
           test -f files/latest.yml
-          gh release create "$GITHUB_REF_NAME" files/* --title "Gatefold ${GITHUB_REF_NAME#v}" --notes-file RELEASE.md --verify-tag
+          # The release may already exist, when it was made on GitHub's own Releases page.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Gatefold ${GITHUB_REF_NAME#v}" --notes-file RELEASE.md --verify-tag
+          gh release edit "$GITHUB_REF_NAME" --title "Gatefold ${GITHUB_REF_NAME#v}" --notes-file RELEASE.md
+          gh release upload "$GITHUB_REF_NAME" files/* --clobber
+  # On its own, because free Mac machines are often unavailable and shouldn't hold up the others.
+  mac:
+    needs: [test, release]
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --mac --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: release/*.dmg, if-no-files-found: error }
+      - if: needs.release.result == 'success'
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: gh release upload "$GITHUB_REF_NAME" release/*.dmg

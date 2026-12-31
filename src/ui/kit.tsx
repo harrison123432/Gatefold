@@ -64,7 +64,9 @@ function Popup({ at, items, close, label }: { at: DOMRect; items: MenuItem[]; cl
   const [pos, set] = useState<CSSProperties>({ left: 0, top: 0, visibility: 'hidden' });
   useLayoutEffect(() => {
     const { offsetWidth: w, offsetHeight: h } = ref.current!;
-    set({ left: Math.max(8, Math.min(at.right - w, innerWidth - w - 8)), top: Math.max(8, at.bottom + h + 8 > innerHeight ? at.top - h - 6 : at.bottom + 6) });
+    // Stays inside the app's own part of the window, so it never covers a video.
+    const room = document.querySelector('.stage') ? document.querySelector('.shell')?.getBoundingClientRect() : null, right = room?.right ?? innerWidth, top = room?.top ?? 0;
+    set({ left: Math.max(8, Math.min(at.right - w, right - w - 8)), maxHeight: room ? room.height - 24 : undefined, top: Math.max(top + 8, at.bottom + h + 8 > innerHeight ? at.top - h - 6 : at.bottom + 6) });
   }, [at]);
   useEffect(() => {
     if (pos.visibility) return;

@@ -9,6 +9,8 @@ import { SearchScreen } from '../screens/Search';
 import { SettingsScreen } from '../screens/Settings';
 import { LyricsScreen } from '../screens/Lyrics';
 import { SpotifyScreen } from '../screens/Spotify';
+import { YouTubeSetup } from '../screens/YouTube';
+import { Stage, useStage } from '../youtube/Stage';
 import { readProfileFile } from '../studio/profiles';
 import { Studio } from '../studio/Studio';
 import { MiniPlayer } from '../desktop/MiniPlayer';
@@ -30,12 +32,12 @@ function Page({ route: r }: { route: Route }) {
   switch (r.screen) {
     case 'home': return <Home />; case 'search': return <SearchScreen />; case 'library': return <LibraryScreen />; case 'playlists': return <PlaylistsScreen />;
     case 'liked': return <LikedScreen />; case 'recent': return <RecentScreen />; case 'offline': return <OfflineScreen />; case 'preferences': return <SettingsScreen />; case 'studio': return <Studio />;
-    case 'album': return <AlbumScreen id={r.arg!} />; case 'artist': return <ArtistScreen name={r.arg!} />; case 'playlist': return <PlaylistScreen id={r.arg!} />; case 'mix': return <MixScreen id={r.arg!} />; case 'lyrics': return <LyricsScreen />; case 'spotify': return <SpotifyScreen key={r.arg ?? ''} arg={r.arg} />;
+    case 'album': return <AlbumScreen id={r.arg!} />; case 'artist': return <ArtistScreen name={r.arg!} />; case 'playlist': return <PlaylistScreen id={r.arg!} />; case 'mix': return <MixScreen id={r.arg!} />; case 'lyrics': return <LyricsScreen />; case 'youtube': return <YouTubeSetup />; case 'spotify': return <SpotifyScreen key={r.arg ?? ''} arg={r.arg} />;
   }
 }
 
 export function App() {
-  const { route, overlay, queueOpen, dialog, toasts } = useUi(), theme = useLook(), trying = useTheme((s) => s.trying), track = useCurrent(), reduced = useReduced();
+  const { route, overlay, queueOpen, dialog, toasts } = useUi(), theme = useLook(), trying = useTheme((s) => s.trying), track = useCurrent(), reduced = useReduced(), stage = useStage();
   const language = useSettings((s) => s.language), hardware = useSettings((s) => s.hardware), importing = useLibrary((s) => s.importing);
   const art = useArtColors(theme.player.accentFromArt ? track?.art : undefined), [drop, setDrop] = useState(false);
   const accent = art ? readable(mix(art[0], art[1], 0.25), theme.colors.background, 4.5) : undefined;
@@ -67,7 +69,7 @@ export function App() {
   }, []);
   const applyTrial = () => { const s = useTheme.getState(), p = s.trying!; if (allProfiles(s).some((x) => x.id === p.id)) s.apply(p.id); else s.saveAs(p.name, p.description, p.creator, p.theme); toast(`${p.name} applied.`); };
   return (
-    <div className="app" key={language} style={cssVars(theme, accent)} data-side={theme.sidebar.position} data-side-style={theme.sidebar.style} data-mini={theme.sidebar.collapsed} data-dock={theme.player.position} data-queue={queueOpen} data-still={still} data-reduced={reduced} data-gpu={hardware}>
+    <div className="app" key={language} style={cssVars(theme, accent)} data-side={theme.sidebar.position} data-side-style={theme.sidebar.style} data-mini={theme.sidebar.collapsed} data-dock={theme.player.position} data-queue={queueOpen} data-stage={stage ?? undefined} data-still={still} data-reduced={reduced} data-gpu={hardware}>
       {/* First, so buttons drawn over it later can still be clicked in the desktop app. */}
       <div className="titlebar" />
       <Backdrop bg={backgroundFor(theme, bgKey)} track={track} covered={!!overlay} screen={bgKey !== 'app' && theme.backgrounds[bgKey].custom ? bgKey : 'app'} />
@@ -75,6 +77,7 @@ export function App() {
         <Sidebar /><main className="main"><div className="view" key={route.screen + (route.arg ?? '')}><Page route={route} /></div></main>
         {queueOpen && <aside className="queue-side" aria-label="Queue"><Queue /></aside>}<Dock /><TabBar />
       </div>
+      {stage && <Stage />}
       {overlay && track && <Overlay />}
       {trying && <div className="trying" role="status"><span>Trying <b>{trying.name}</b></span><Button kind="quiet" onClick={() => useTheme.getState().tryOn(null)}>Cancel</Button><Button onClick={applyTrial}>Apply Profile</Button></div>}
       {drop && <div className="dropzone"><p>Drop songs to add them, or a .theme.json file to import a profile</p></div>}

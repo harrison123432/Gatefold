@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, GripVertical, ListMusic, Expand, Loader2, Maximize2, MicVocal, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, Search, Shrink, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Speaker, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { engine } from '../audio/engine';
-import { useCurrent, usePlayer, useProgress } from '../audio/player';
+import { heardTime, useCurrent, usePlayer, useProgress } from '../audio/player';
 import { t as tr } from '../app/i18n';
 import { useReduced } from '../app/motion';
 import { useSettings } from '../app/settings';
@@ -70,10 +70,10 @@ function Speed() {
 function Output() {
   const [list, set] = useState<MediaDeviceInfo[]>([]);
   useEffect(() => { if (engine.canPickOutput) navigator.mediaDevices?.enumerateDevices().then((d) => set(d.filter((x) => x.kind === 'audiooutput' && x.deviceId))).catch(() => {}); }, []);
-  const spotify = useCurrent()?.source === 'spotify', [places, setPlaces] = useState<Device[]>([]);
+  const source = useCurrent()?.source, spotify = source === 'spotify', [places, setPlaces] = useState<Device[]>([]);
   useEffect(() => { if (spotify) devices().then(setPlaces).catch(() => {}); }, [spotify]);
   if (spotify) return places.length < 2 ? null : <Menu icon={Speaker} label={tr('output')} items={() => places.map((d) => ({ label: d.name, run: () => { useSpotify.setState({ device: d.id }); const p = usePlayer.getState(); p.replay(); } }))} />;
-  if (list.length < 2) return null;
+  if (list.length < 2 || source === 'youtube') return null;
   return <Menu icon={Speaker} label={tr('output')} items={() => list.map((d, i) => ({ label: d.label || (d.deviceId === 'default' ? 'System default' : `Speaker ${i + 1}`), run: () => void usePlayer.getState().setOutput(d.deviceId === 'default' ? '' : d.deviceId).catch(() => toast("That device couldn't be used.", { bad: true })) }))} />;
 }
 
@@ -131,7 +131,7 @@ export function Queue({ inline }: { inline?: boolean }) {
   </div>;
 }
 
-const songTime = (id: string) => { const p = usePlayer.getState(); return (p.playing && !p.loading ? engine.time : useProgress.getState().time) - (useLibrary.getState().offsets[id] ?? 0); };
+const songTime = (id: string) => { const p = usePlayer.getState(); return (p.playing && !p.loading ? heardTime() : useProgress.getState().time) - (useLibrary.getState().offsets[id] ?? 0); };
 export function useLyrics(track?: Track): Lyrics | undefined { return useLibrary((s) => lyricsFor(s, track)); }
 
 /** The line being sung now, for the home widget and the centred player. */
@@ -139,7 +139,7 @@ export function useCurrentLine(track?: Track): string {
   const lyrics = useLyrics(track), offset = useLibrary((s) => (track ? (s.offsets[track.id] ?? 0) : 0));
   return useProgress((s) => (lyrics?.synced ? (lyrics.lines[lineAt(lyrics.lines, s.time - offset)]?.text ?? '') : ''));
 }
-function SongLyrics({ track, size }: { track: Track; size?: number }) {
+export function SongLyrics({ track, size }: { track: Track; size?: number }) {
   const lyrics = useLyrics(track), style = useLook().lyrics, playing = usePlayer((s) => s.playing), auto = useSettings((s) => s.findLyrics && s.online);
   const offset = useLibrary((s) => s.offsets[track.id]);
   // Re-check the line after seeking while paused.

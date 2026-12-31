@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Copy, ExternalLink, Heart, Loader2, Search as Icon } from 'lucide-react';
+import { Copy, ExternalLink, Heart, Loader2 } from 'lucide-react';
 import { useSettings } from '../app/settings';
 import { toast, useUi } from '../app/ui';
 import { canSpotify, onWeb } from '../web/host';
 import type { Track } from '../library/types';
 import { checkSaved, connect, deviceLink, disconnect, openUrl, picture, read, REDIRECT, toTracks, useSpotify, validId, type Item, type RawTrack } from '../providers/spotify';
+import { setMain } from '../providers/main';
 import { Button, Empty, IconButton, Toggle } from '../ui/kit';
 import { Cover, PlayFab, SpotifyIcon, TrackList } from '../ui/music';
 
@@ -29,20 +30,18 @@ const Shelf = ({ items, kind, sub }: { items: (Item | null)[]; kind: 'album' | '
   <div className="tile-text"><button className="tile-name" onClick={() => go(`${kind}:${i.id}`)}>{i.name}</button><span>{sub(i)}</span></div></article>)}</div>;
 const by = (i: Item) => i.artists?.map((a) => a.name).join(', ') ?? '', owner = (i: Item) => i.owner?.display_name ?? 'Playlist';
 
+type Part = 'all' | 'songs' | 'artists' | 'albums' | 'playlists';
 export function SpotifyScreen({ arg }: { arg?: string }) {
-  const on = useSpotify((s) => s.on);
+  const { on, resting } = useSpotify();
+  if (!on && resting) return <div className="page"><header className="page-head sp-head"><SpotifyIcon size={32} /><h1>Spotify</h1></header><Empty title="Spotify is resting" action={<Button onClick={() => setMain('spotify')}>Use Spotify instead</Button>}>YouTube is your main source, and Spotify's rules don't let the two be on together. You're still signed in.</Empty></div>;
   if (!on) return <Setup />;
   const [kind, id] = [arg?.split(':')[0], arg?.slice(arg.indexOf(':') + 1) ?? ''];
-  return <div className="page"><header className="page-head sp-head"><SpotifyIcon size={32} /><h1>Spotify</h1><SearchBox start={kind === 'search' ? id : ''} /></header>
-    {kind === 'search' ? <Results q={id} /> : kind === 'artist' ? <ArtistView id={id} /> : kind === 'album' || kind === 'playlist' || kind === 'liked' ? <ListView kind={kind} id={id} /> : <Front />}</div>;
+  return <div className="page"><header className="page-head sp-head"><SpotifyIcon size={32} /><h1>Spotify</h1></header>
+    {kind === 'artist' ? <ArtistView id={id} /> : kind === 'album' || kind === 'playlist' || kind === 'liked' ? <ListView kind={kind} id={id} /> : <Front />}</div>;
 }
 
-function SearchBox({ start }: { start: string }) {
-  const [q, set] = useState(start);
-  return <form className="searchbox" role="search" onSubmit={(e) => { e.preventDefault(); go(q.trim() ? `search:${q.trim()}` : undefined); }}><Icon size={20} aria-hidden="true" /><input type="text" enterKeyHint="search" aria-label="Search Spotify" placeholder="Search Spotify, then press Enter" value={q} onChange={(e) => set(e.target.value)} /></form>;
-}
-
-function Front() {
+/** Your own playlists, songs and albums on Spotify. */
+export function SpotifyShelves({ quiet = false }: { quiet?: boolean }) {
   const s = useLoad(async () => {
     // One part failing shouldn't hide the rest.
     const soft = <T,>(p: Promise<T>) => p.catch((e: Error) => e), [recent, top, lists, albums] = await Promise.all([soft(read<Page<{ track: RawTrack }>>('/me/player/recently-played?limit=20', 1)), soft(read<Page<RawTrack>>('/me/top/tracks?limit=10&time_range=short_term', 60)), soft(read<Page<Item>>('/me/playlists?limit=20')), soft(read<Page<{ album: Item }>>('/me/albums?limit=20'))]);
@@ -53,27 +52,34 @@ function Front() {
     void checkSaved([...r.slice(0, 6), ...tops]);
     return { recent: r.filter((t, i) => r.findIndex((x) => x.id === t.id) === i).slice(0, 6), top: tops, lists: ok(lists), albums: ok(albums).map((x) => x.album) };
   }, []);
-  const { name } = useSpotify(), d = s.data;
-  return <><div className="toolbar"><Button icon={Heart} onClick={() => go('liked:')}>Liked songs</Button><Out href="https://open.spotify.com">Open Spotify</Out>{onWeb && <Button kind="quiet" icon={Copy} onClick={() => copy(deviceLink(), 'Copied. Open it on your other device and connect there.')}>Link for another device</Button>}<Button kind="quiet" onClick={() => void disconnect().then(() => toast('Spotify is disconnected.'))}>Disconnect{name && ` ${name}`}</Button></div>
-    <Wait s={s} />
+  const d = s.data;
+  if (quiet && s.error) return <p className="muted">{s.error} <button className="link" onClick={s.retry}>Try again</button></p>;
+  return <><Wait s={s} />
     {d && <>{d.lists.length > 0 && <section><h2>Your playlists</h2><Shelf items={d.lists} kind="playlist" sub={owner} /></section>}
       {d.recent.length > 0 && <section><h2>Played lately</h2><TrackList tracks={d.recent} label="Played lately" /></section>}
       {d.albums.length > 0 && <section><h2>Saved albums</h2><Shelf items={d.albums} kind="album" sub={by} /></section>}
       {d.top.length > 0 && <section><h2>Your top songs this month</h2><TrackList tracks={d.top} label="Top songs" /></section>}
-      {!d.lists.length && !d.recent.length && !d.albums.length && !d.top.length && <Empty title="Nothing saved yet">Search for a song above to get started.</Empty>}</>}</>;
+      {!d.lists.length && !d.recent.length && !d.albums.length && !d.top.length && <Empty title="Nothing saved yet">Search for a song to get started.</Empty>}</>}</>;
 }
 
-function Results({ q }: { q: string }) {
+function Front() {
+  const { name } = useSpotify();
+  return <><div className="toolbar"><Button icon={Heart} onClick={() => go('liked:')}>Liked songs</Button><Out href="https://open.spotify.com">Open Spotify</Out>{onWeb && <Button kind="quiet" icon={Copy} onClick={() => copy(deviceLink(), 'Copied. Open it on your other device and connect there.')}>Link for another device</Button>}<Button kind="quiet" onClick={() => void disconnect().then(() => toast('Spotify is disconnected.'))}>Disconnect{name && ` ${name}`}</Button></div><SpotifyShelves /></>;
+}
+
+/** Spotify's answer to a search. */
+export function SpotifyResults({ q, only }: { q: string; only: Part }) {
+  const show = (p: Part) => only === 'all' || only === p;
   const s = useLoad(async () => {
     const r = await read<{ tracks?: Page<RawTrack>; albums?: Page<Item>; artists?: Page<Item>; playlists?: Page<Item> }>(`/search?q=${encodeURIComponent(q)}&type=track,album,artist,playlist&limit=10`), tracks = toTracks(r.tracks?.items ?? []);
     void checkSaved(tracks); return { tracks, albums: r.albums?.items ?? [], artists: r.artists?.items ?? [], lists: r.playlists?.items ?? [] };
   }, [q]), d = s.data;
-  return <><Wait s={s} />{d && <>{!d.tracks.length && !d.albums.length && !d.artists.length && <Empty title={`Nothing on Spotify for “${q}”`} />}
-    {d.tracks.length > 0 && <section><h2>Songs</h2><TrackList tracks={d.tracks} label="Spotify songs" /></section>}
-    {d.artists.length > 0 && <section><h2>Artists</h2><Shelf items={d.artists} kind="artist" sub={() => 'Artist'} /></section>}
-    {d.albums.length > 0 && <section><h2>Albums</h2><Shelf items={d.albums} kind="album" sub={by} /></section>}
-    {d.lists.some(Boolean) && <section><h2>Playlists</h2><Shelf items={d.lists} kind="playlist" sub={owner} /></section>}
-    <Out href={`https://open.spotify.com/search/${encodeURIComponent(q)}`}>See more in Spotify</Out></>}</>;
+  return <section className="sp-results" aria-label="Spotify results"><h2 className="from"><SpotifyIcon size={20} /> From Spotify</h2><Wait s={s} />{d && <>{!d.tracks.length && !d.albums.length && !d.artists.length && <Empty title={`Nothing on Spotify for “${q}”`} />}
+    {show('songs') && d.tracks.length > 0 && <section><h2>Songs</h2><TrackList tracks={d.tracks} label="Spotify songs" /></section>}
+    {show('artists') && d.artists.length > 0 && <section><h2>Artists</h2><Shelf items={d.artists} kind="artist" sub={() => 'Artist'} /></section>}
+    {show('albums') && d.albums.length > 0 && <section><h2>Albums</h2><Shelf items={d.albums} kind="album" sub={by} /></section>}
+    {show('playlists') && d.lists.some(Boolean) && <section><h2>Playlists</h2><Shelf items={d.lists} kind="playlist" sub={owner} /></section>}
+    <Out href={`https://open.spotify.com/search/${encodeURIComponent(q)}`}>See more in Spotify</Out></>}</section>;
 }
 
 function ArtistView({ id }: { id: string }) {
