@@ -15,6 +15,7 @@ await step('station', async () => {
 await step('full screen', async () => {
   await page.locator('.dock').getByRole('button', { name: 'Lyrics' }).click(); await page.locator('.overlay').waitFor();
   await page.getByRole('button', { name: 'Lyrics style' }).click(); await page.locator('.ov-style select').first().selectOption('karaoke'); await page.locator('.ov-style').getByRole('button', { name: 'Close' }).click();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight'); // past the intro
   check('syllables stay in one word', await soon(() => page.locator('.ly-group').evaluateAll((g) => g.some((x) => x.children.length > 1)), 15000));
   await page.keyboard.press('f'); check('F fills the screen', await soon(() => page.evaluate(() => !!document.fullscreenElement)));
   check('controls hide when idle', await soon(() => page.locator('.overlay.idle').count(), 5000)); await page.mouse.move(300, 300); check('controls come back', await soon(async () => !(await page.locator('.overlay.idle').count())));
