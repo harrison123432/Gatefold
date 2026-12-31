@@ -30,7 +30,7 @@ function useMedia(id: string) {
   return url;
 }
 
-function EffectCanvas({ bg, colors, running }: { bg: Background; colors: string[]; running: boolean }) {
+export function EffectCanvas({ bg, colors, running }: { bg: Background; colors: string[]; running: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { performance: perf, renderScale, hardware } = useSettings();
   const clock = useRef(12);
@@ -95,7 +95,8 @@ export function Backdrop({ bg, track, covered = false, screen = '', motionOn }: 
   const awake = useVisible();
   const themeOn = useTheme((s) => (s.trying ?? s).theme.motion.enabled), on = motionOn ?? themeOn;
   const photo = useLibrary((s) => (track ? s.artistPhotos[track.artist] : undefined));
-  const art = bg.base === 'artist' ? (photo ?? track?.art) : track?.art;
+  // Spotify's covers can't be blurred or animated, so its songs lend a background their colours instead.
+  const cover = track?.source === 'spotify' ? undefined : track?.art, art = bg.base === 'artist' ? (photo ?? cover) : cover;
   const synced = useArtColors(bg.syncArt ? track?.art : undefined);
   const video = useMedia(bg.base === 'video' ? bg.video : '');
   const running = bg.animate && on && awake && !covered;

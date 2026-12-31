@@ -91,7 +91,7 @@ export async function loadThemes() {
   const s = await db.get<ReturnType<typeof persisted>>('kv', 'themes').catch(() => undefined);
   if (s) {
     // Fill in settings added since the data was saved.
-    const up = (t: Theme) => merge(defaultTheme(), t);
+    const up = (t: Theme) => { const m = merge(defaultTheme(), t), d = defaultTheme().home.sections; for (const [i, s] of d.entries()) if (!m.home.sections.some((x) => x.id === s.id)) m.home = { ...m.home, sections: m.home.sections.toSpliced(i, 0, s) }; return m; };
     useTheme.setState({ activeId: s.activeId, theme: up(s.theme), saved: s.saved.map((p) => ({ ...p, theme: up(p.theme) })), previous: s.previous.map((p) => ({ ...p, theme: up(p.theme) })) });
   }
   useTheme.subscribe((a, b) => { if (a.theme !== b.theme || a.saved !== b.saved || a.activeId !== b.activeId || a.previous !== b.previous) saveSoon('themes', persisted, onSaveError); });

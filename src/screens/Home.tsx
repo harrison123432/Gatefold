@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, LayoutGrid } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Infinity as Endless, LayoutGrid, Loader2, Pause } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { useCurrent, usePlayer } from '../audio/player';
 import { t, type TextKey } from '../app/i18n';
 import { useVisible } from '../app/motion';
 import { useUi } from '../app/ui';
-import { useArtColors } from '../background/Backdrop';
+import { EffectCanvas, useArtColors } from '../background/Backdrop';
 import { albumsOf, artistsOf, mixesOf, useLibrary, useTracks } from '../library/store';
-import { HOME_SECTIONS, WIDGETS, type HomeId, type HomeSection, type HomeSize, type WidgetId } from '../theme/schema';
+import { HOME_SECTIONS, WIDGETS, type Background, type HomeId, type HomeSection, type HomeSize, type WidgetId } from '../theme/schema';
 import { activeProfile, allProfiles, useTheme } from '../theme/store';
+import { backgroundFields } from '../theme/schema';
+import { useStation, type Blend } from '../station/station';
+import { useSpotify } from '../providers/spotify';
+import { useSettings } from '../app/settings';
 import { Button, Choice, clock, IconButton } from '../ui/kit';
-import { artsOf, Cover, PlayFab, Tile } from '../ui/music';
+import { artsOf, Cover, PlayFab, SpotifyLink, Tile } from '../ui/music';
 import { Seek, useCurrentLine, useLook } from '../ui/Player';
 
-const TITLES: Record<HomeId, TextKey> = { now: 'now', widgets: 'widgets', recent: 'recentS', artists: 'artistsS', mixes: 'mixes', added: 'added', albums: 'albumsS' };
+const TITLES: Record<HomeId, TextKey> = { now: 'now', station: 'endless', widgets: 'widgets', recent: 'recentS', artists: 'artistsS', mixes: 'mixes', added: 'added', albums: 'albumsS' };
 
 export function Home() {
   const { sections } = useLook().home, [edit, setEdit] = useState(false), drag = useRef(-1);
@@ -51,6 +55,7 @@ function Section({ id, size, edit }: { id: HomeId; size: HomeSize; edit: boolean
     }
   }, [id, tracks, lib.recent, lib.plays, lib.artistPhotos, lib.liked, n]);
   if (id === 'now') return <OnNow large={size === 'large'} />;
+  if (id === 'station') return <StationPanel />;
   if (id === 'widgets') return <Widgets edit={edit} />;
   return <><h2>{t(TITLES[id])}</h2>{tiles.length ? <div className={size === 'large' ? 'tiles' : 'shelf'}>{tiles.map(({ key, ...x }) => <Tile key={key} {...x} />)}</div> : <p className="muted">{id === 'recent' ? 'Songs you play will show up here.' : id === 'mixes' ? 'Add more music and Gatefold will build playlists from it.' : 'Nothing here yet.'}</p>}</>;
 }
@@ -62,7 +67,23 @@ function OnNow({ large }: { large: boolean }) {
     <button className="onnow-art" aria-label={current ? t('openPlayer') : `Play ${track.title}`} onClick={() => (current ? useUi.setState({ overlay: 'player' }) : usePlayer.getState().playFrom(tracks, tracks.indexOf(track)))}><Cover src={track.art} /></button>
     <div className="onnow-text"><h2>{track.title}</h2><p>{track.artist}, {track.album}</p>
       {current ? <Seek /> : <p className="muted">{clock(track.duration)}</p>}
-      <div className="toolbar"><PlayFab tracks={current ? [current] : tracks} label={track.title} />{current && <Button kind="quiet" onClick={() => useUi.setState({ overlay: 'lyrics' })}>{t('lyrics')}</Button>}</div></div>
+      <div className="toolbar"><PlayFab tracks={current ? [current] : tracks} label={track.title} />{current && <SpotifyLink track={current} />}{current && <Button kind="quiet" onClick={() => useUi.setState({ overlay: 'lyrics' })}>{t('lyrics')}</Button>}</div></div>
+  </div>;
+}
+
+const RIBBON = { ...(Object.fromEntries(Object.entries(backgroundFields).map(([k, f]) => [k, f.d])) as unknown as Background), effect: 'ribbons', intensity: 55, speed: 45, effectOpacity: 90, direction: 0, reactive: true } as Background;
+/** The endless station: one button, and two dials for what it chooses. */
+function StationPanel() {
+  const s = useStation(), tracks = useTracks(), theme = useLook(), playing = usePlayer((x) => x.playing), track = useCurrent(), art = useArtColors(s.on ? track?.art : undefined);
+  const online = useSettings((x) => x.online) && !useSpotify((x) => x.on), awake = useVisible(), covered = useUi((x) => !!x.overlay), live = s.on && playing;
+  const genres = useMemo(() => [...new Set(tracks.map((x) => x.genre).filter(Boolean))].sort(), [tracks]);
+  return <div className="station">
+    <EffectCanvas bg={RIBBON} colors={art ?? [theme.colors.accent, theme.colors.primary, theme.colors.secondary]} running={live && awake && theme.motion.enabled && !covered} />
+    <div className="station-in"><button className="station-play" disabled={s.busy} onClick={() => (s.on ? usePlayer.getState().toggle() : void s.start())}><span>{s.busy ? <Loader2 className="spinner" /> : live ? <Pause fill="currentColor" /> : <Endless />}</span><b>{t('endless')}</b></button>
+      <p>{s.on && track ? `${track.title}, ${track.artist}` : t('endlessHint')}</p>
+      <div className="toolbar"><Choice<Blend> label="Mix" hideLabel value={s.blend} options={[{ value: 'familiar', name: t('familiar') }, { value: 'balanced', name: t('balanced') }, { value: 'fresh', name: t('fresh') }]} onChange={(blend) => s.tune({ blend })} />
+        <select aria-label="Genre" value={s.genre} onChange={(e) => s.tune({ genre: e.target.value })}><option value="">{t('anyGenre')}</option>{genres.map((g) => <option key={g}>{g}</option>)}</select>
+        {online && <button className="chip" aria-pressed={s.online} onClick={() => s.tune({ online: !s.online })}>+ Audius</button>}</div></div>
   </div>;
 }
 

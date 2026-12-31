@@ -4,6 +4,7 @@ import { App } from './app/App';
 import { loadSettings, useSettings } from './app/settings';
 import { screenFromHash, toast, useUi } from './app/ui';
 import { loadPlayer } from './audio/player';
+import { startDesktop } from './desktop/bridge';
 import { db } from './library/db';
 import { loadLibrary } from './library/store';
 import { loadThemes, reportSaveErrors, useTheme } from './theme/store';
@@ -25,6 +26,7 @@ const full = () => toast("Your last change couldn't be saved. This device may be
 reportSaveErrors(full);
 await Promise.all([loadSettings(full), loadThemes(), loadLibrary(full)]);
 await loadPlayer();
+startDesktop();
 void tidyMedia().catch(() => {});
 useUi.setState({ route: { screen: screenFromHash() ?? useSettings.getState().startScreen } });
 createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>);

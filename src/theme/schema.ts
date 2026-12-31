@@ -140,7 +140,7 @@ export const SCREENS = { app: 'Whole app', home: 'Home', library: 'Library', sea
 export type ScreenKey = keyof typeof SCREENS;
 
 export const HOME_SECTIONS = {
-  now: 'On now', widgets: 'Widgets', recent: 'Recently played', artists: 'Favourite artists',
+  now: 'On now', station: 'Endless station', widgets: 'Widgets', recent: 'Recently played', artists: 'Favourite artists',
   mixes: 'Recommended playlists', added: 'Recently added', albums: 'Featured albums',
 } as const;
 export type HomeId = keyof typeof HOME_SECTIONS;

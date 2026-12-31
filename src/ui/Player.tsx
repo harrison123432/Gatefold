@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, GripVertical, ListMusic, Loader2, Maximize2, MicVocal, MoreHorizontal, Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Speaker, Volume1, Volume2, VolumeX, X } from 'lucide-react';
+import { ChevronDown, GripVertical, ListMusic, Expand, Loader2, Maximize2, MicVocal, MoreHorizontal, Pause, PictureInPicture2, Play, Repeat, Repeat1, Shrink, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Speaker, Volume1, Volume2, VolumeX, X } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { useCurrent, usePlayer, useProgress } from '../audio/player';
 import { t as tr } from '../app/i18n';
@@ -12,12 +12,15 @@ import type { Lyrics, Track } from '../library/types';
 import { LyricLines } from '../lyrics/LyricLines';
 import { LyricsEditor } from '../lyrics/LyricsEditor';
 import { lineAt } from '../lyrics/lrc';
+import { devices } from '../audio/connect';
+import { useSpotify, type Device } from '../providers/spotify';
 import { findLyrics } from '../providers/lrclib';
 import { backgroundFor } from '../theme/schema';
 import { useTheme } from '../theme/store';
+import { canMini, toggleMini, useMini } from '../desktop/MiniPlayer';
 import { LyricsPanel } from '../studio/panels';
 import { Button, clock, Empty, IconButton, Menu, Slider } from './kit';
-import { Cover, LikeButton, PlayerArt, trackMenu } from './music';
+import { Cover, goArtist, LikeButton, PlayerArt, SpotifyLink, trackMenu } from './music';
 
 export const useLook = () => useTheme((s) => (s.trying ?? s).theme);
 
@@ -58,15 +61,36 @@ function Volume() {
 }
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 function Speed() {
-  const rate = usePlayer((s) => s.rate);
+  const rate = usePlayer((s) => s.rate), spotify = useCurrent()?.source === 'spotify';
+  if (spotify) return null;
   return <Menu className="ib rate" label={tr('speed')} items={() => RATES.map((r) => ({ label: `${r}×${r === 1 ? ' (normal)' : ''}`, run: () => usePlayer.getState().setRate(r) }))}><span aria-label={`${tr('speed')} ${rate}`} title={tr('speed')}>{rate}×</span></Menu>;
 }
 /** Only shown in browsers that can send sound to a chosen device. */
 function Output() {
   const [list, set] = useState<MediaDeviceInfo[]>([]);
   useEffect(() => { if (engine.canPickOutput) navigator.mediaDevices?.enumerateDevices().then((d) => set(d.filter((x) => x.kind === 'audiooutput' && x.deviceId))).catch(() => {}); }, []);
+  const spotify = useCurrent()?.source === 'spotify', [places, setPlaces] = useState<Device[]>([]);
+  useEffect(() => { if (spotify) devices().then(setPlaces).catch(() => {}); }, [spotify]);
+  if (spotify) return places.length < 2 ? null : <Menu icon={Speaker} label={tr('output')} items={() => places.map((d) => ({ label: d.name, run: () => { useSpotify.setState({ device: d.id }); const p = usePlayer.getState(); p.replay(); } }))} />;
   if (list.length < 2) return null;
   return <Menu icon={Speaker} label={tr('output')} items={() => list.map((d, i) => ({ label: d.label || (d.deviceId === 'default' ? 'System default' : `Speaker ${i + 1}`), run: () => void usePlayer.getState().setOutput(d.deviceId === 'default' ? '' : d.deviceId).catch(() => toast("That device couldn't be used.", { bad: true })) }))} />;
+}
+
+function MiniButton() { const on = useMini((s) => !!s.win); return <IconButton icon={PictureInPicture2} label={tr('mini')} size={18} on={on} onClick={() => void toggleMini()} />; }
+
+/** Fills the whole screen, and hides the controls when the mouse rests. */
+export function toggleFullscreen() { if (document.fullscreenElement) void document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => toast("This browser didn't allow full screen.", { bad: true })); }
+function useFullscreen() {
+  const [on, set] = useState(!!document.fullscreenElement), [idle, setIdle] = useState(false);
+  useEffect(() => { const f = () => set(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
+  useEffect(() => {
+    if (!on) { setIdle(false); return; }
+    let t: ReturnType<typeof setTimeout>;
+    const wake = () => { setIdle(false); clearTimeout(t); t = setTimeout(() => setIdle(true), 3000); };
+    wake(); for (const e of ['pointermove', 'keydown', 'pointerdown']) addEventListener(e, wake);
+    return () => { clearTimeout(t); for (const e of ['pointermove', 'keydown', 'pointerdown']) removeEventListener(e, wake); };
+  }, [on]);
+  return { on, idle };
 }
 
 /** The compact player. */
@@ -76,13 +100,14 @@ export function Dock() {
   return <section className="dock" aria-label="Player">
     <div className="dock-info">
       {track ? <><button className="dock-art" aria-label={tr('openPlayer')} title={tr('openPlayer')} onClick={() => open('player')}><Cover src={track.art} /></button>
-        <button className="dock-text" onClick={() => open('player')}><b>{track.title}</b><span>{track.artist}</span></button><LikeButton track={track} /></>
+        <button className="dock-text" onClick={() => open('player')}><b>{track.title}</b><span>{track.artist}</span></button><LikeButton track={track} /><SpotifyLink track={track} /></>
         : <span className="muted">{tr('nothing')}</span>}
     </div>
     <div className="dock-mid"><Transport /><Seek /></div>
     <div className="dock-end"><Speed /><Output />
       <IconButton icon={MicVocal} label={tr('lyrics')} size={18} disabled={!track} onClick={() => open('lyrics')} />
       <IconButton icon={ListMusic} label={tr('queue')} size={18} on={queueOpen} onClick={() => useUi.setState({ queueOpen: !queueOpen })} />
+      {canMini && <MiniButton />}
       <Volume /><IconButton icon={Maximize2} label={tr('openPlayer')} size={17} disabled={!track} onClick={() => open('player')} /></div>
   </section>;
 }
@@ -125,8 +150,9 @@ function SongLyrics({ track, size }: { track: Track; size?: number }) {
     try { const l = await findLyrics(track); if (l) useLibrary.getState().setLyrics(track.id, l); setState(l ? 'idle' : 'none'); }
     catch (e) { setState('idle'); if (!quiet) toast((e as Error).message, { bad: true }); }
   }, [track]);
-  useEffect(() => { setState('idle'); if (!lyrics && auto && track.source !== 'demo') void look(true); }, [track.id]); // eslint-disable-line
+  useEffect(() => { setState('idle'); if (!lyrics && auto && track.source !== 'demo' && track.source !== 'spotify') void look(true); }, [track.id]); // eslint-disable-line
   const online = useSettings((s) => s.online);
+  if (track.source === 'spotify') return <Empty title="No lyrics for Spotify songs">Spotify doesn't let other apps show lyrics with its music. Your own files can have synced lyrics.</Empty>;
   if (!lyrics?.lines.length) return <Empty title={track.source === 'demo' ? 'An instrumental' : state === 'busy' ? 'Looking for lyrics…' : state === 'none' ? 'No lyrics found online' : 'No lyrics yet'} action={<div className="toolbar centre">{online && track.source !== 'demo' && state !== 'busy' && <Button onClick={() => look(false)}>Find online</Button>}<Button kind="quiet" onClick={() => openDialog(<LyricsEditor track={track} />)}>Add lyrics</Button></div>} />;
   return <LyricLines key={track.id} lyrics={lyrics} style={style} now={now} running={playing} tick={tick} size={size} onSeek={(t) => { usePlayer.getState().seek(t + (offset ?? 0) + 0.01); if (!usePlayer.getState().playing) usePlayer.getState().toggle(); }} />;
 }
@@ -135,7 +161,7 @@ function SongLyrics({ track, size }: { track: Track; size?: number }) {
 export function Overlay() {
   const overlay = useUi((s) => s.overlay)!, theme = useLook(), track = useCurrent(), playing = usePlayer((s) => s.playing), reduced = useReduced();
   const [side, setSide] = useState<'lyrics' | 'queue'>('lyrics'), [style, setStyle] = useState(false);
-  const line = useCurrentLine(track), ref = useRef<HTMLElement>(null);
+  const screen = useFullscreen(), line = useCurrentLine(track), ref = useRef<HTMLElement>(null);
   const close = () => useUi.setState({ overlay: null });
   useEffect(() => { ref.current?.focus(); }, []);
   // On the window, because focus can fall back to the page after a dialog closes.
@@ -146,17 +172,18 @@ export function Overlay() {
   useEffect(() => { if (!track) close(); }, [track]);
   if (!track) return null;
   const full = overlay === 'lyrics', centred = theme.player.expandedLayout === 'centred';
-  return <section className={`overlay ${full ? 'full' : theme.player.expandedLayout}`} ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={full ? tr('lyrics') : 'Expanded player'}>
+  return <section className={`overlay${screen.idle && !style ? ' idle' : ''} ${full ? 'full' : theme.player.expandedLayout}`} ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={full ? tr('lyrics') : 'Expanded player'}>
     <Backdrop bg={backgroundFor(theme, full ? 'lyrics' : 'player')} track={track} screen={full ? 'lyrics' : 'player'} />
-    <header className="ov-top"><IconButton icon={ChevronDown} label={tr('close')} size={24} onClick={close} />
+    <header className="ov-top"><IconButton icon={ChevronDown} label={tr('close')} size={24} onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); close(); }} />
       <div className="ov-tabs" role="tablist"><button role="tab" aria-selected={!full} onClick={() => useUi.setState({ overlay: 'player' })}>{tr('now')}</button><button role="tab" aria-selected={full} onClick={() => useUi.setState({ overlay: 'lyrics' })}>{tr('lyrics')}</button></div>
       <div className="ov-actions">
         {!full && !centred && <IconButton icon={ListMusic} label={tr('queue')} on={side === 'queue'} onClick={() => setSide(side === 'queue' ? 'lyrics' : 'queue')} />}
+        {document.fullscreenEnabled && <IconButton icon={screen.on ? Shrink : Expand} label={tr('fullscreen')} on={screen.on} onClick={toggleFullscreen} />}
         <IconButton icon={SlidersHorizontal} label="Lyrics style" on={style} onClick={() => setStyle(!style)} />
         <Menu icon={MoreHorizontal} label="More" items={() => trackMenu(track)} /></div></header>
     <div className="ov-body">
       {!full && <div className="ov-now"><PlayerArt track={track} kind={theme.player.artwork} playing={playing} reduced={reduced} />
-        <div className="ov-meta"><div><h1>{track.title}</h1><button className="link" onClick={() => useUi.getState().go('artist', track.artist)}>{track.artist}</button></div><LikeButton track={track} size={24} /></div>
+        <div className="ov-meta"><div><h1>{track.title}</h1><button className="link" onClick={() => goArtist(track)}>{track.artist}</button></div><LikeButton track={track} size={24} /><SpotifyLink track={track} /></div>
         {centred && <button className="ov-line" onClick={() => useUi.setState({ overlay: 'lyrics' })}>{line || '\u00a0'}</button>}
         <Seek big /><Transport big /><div className="ov-extra"><Speed /><Output /><Volume /></div></div>}
       {(full || !centred) && <div className="ov-side">{side === 'queue' && !full ? <Queue inline /> : <SongLyrics track={track} size={full ? undefined : Math.min(theme.lyrics.size, 30)} />}</div>}

@@ -10,6 +10,8 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 npm install
 npm run dev       # open the address it prints
 npm run build     # makes dist/index.html, one file you can host or open directly
+npm run desktop   # opens the desktop app
+npm run dist      # makes an installer for the system you are on, in release/
 ```
 
 ## Where music comes from
@@ -19,7 +21,17 @@ npm run build     # makes dist/index.html, one file you can host or open directl
 - **Audius.** Search has an "Audius online" filter for streaming from the open Audius network.
 - **LRCLIB.** Looks up lyrics when you ask, sending only the song's title and artist.
 
-Spotify is not connected. Its developer rules limit new apps to five Premium test users, so its catalogue can't be offered here.
+- **Spotify (desktop app only).** Signs in on Spotify's own page and plays through your own Spotify app, so you need Premium and that app open. You make a free Spotify developer app and paste its Client ID into Gatefold; the Spotify screen lists the steps. No client secret is used.
+
+[Spotify's developer rules](https://developer.spotify.com/policy) shape how that works: its songs have their own screen and queue, with no synced lyrics, crossfade, speed control or sound-following visuals, covers are shown untouched, and Audius is off while Spotify is connected. Nothing from Spotify is written to the library. A new developer app is for its owner and up to five invited people, and is for personal use.
+
+## Desktop app
+
+`electron/` holds the desktop shell. It opens the same built page from its own `gatefold://` address, with no access to the computer beyond the fixed list in `preload.cjs`: the mini player, Discord status, Spotify sign-in, updates and the title bar. `.github/workflows/desktop.yml` builds Windows, macOS and Linux installers on every push. Pushing a version tag such as `v1.1.0` that matches `package.json` also makes a public release, which is where installed copies look for updates.
+
+The installers aren't signed with a paid certificate, so Windows shows a warning the first time, and macOS won't update itself.
+
+Discord status is off until you turn it on in Settings and paste the Application ID of a free app from [Discord's developer portal](https://discord.com/developers/applications). It isn't used for Spotify songs, because Spotify has its own Discord link.
 
 ## How the code is laid out
 
@@ -29,6 +41,9 @@ Spotify is not connected. Its developer rules limit new apps to five Premium tes
 | `src/audio` | Sound engine, queue, built-in songs. Knows nothing about themes. |
 | `src/library` | Storage, file import, playlists and search ranking. |
 | `src/lyrics` | LRC reader, synced display, lyrics editor. |
+| `src/station` | The endless station: picks songs from your likes, plays and skips. |
+| `src/providers` | Audius, LRCLIB and Spotify. |
+| `src/desktop`, `electron` | Mini player and desktop shell. |
 | `src/background` | Still and animated backgrounds. |
 | `src/studio` | Appearance Studio. Its controls are generated from the schema. |
 | `src/screens`, `src/ui`, `src/app` | Pages, shared components, app shell and settings. |
@@ -46,8 +61,9 @@ npm test                          # logic and audio
 npx playwright install chromium   # once
 npm run build && npm run preview  # leave running, then in another terminal:
 npm run test:e2e                  # needs ffmpeg
+npm run test:desktop              # the desktop app, with stand-ins for Spotify and Discord
 ```
 
 ## Keyboard
 
-Space plays and pauses, left and right arrows skip 5 seconds, Shift with an arrow changes song, `M` mutes, `L` opens lyrics, `/` opens search, and Ctrl+Z undoes in the Studio.
+Space plays and pauses, left and right arrows skip 5 seconds, Shift with an arrow changes song, `M` mutes, `L` opens lyrics, `F` fills the screen, `/` opens search, and Ctrl+Z undoes in the Studio.

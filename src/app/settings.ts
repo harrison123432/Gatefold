@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { db, saveSoon } from '../library/db';
 
+export type Language = 'en' | 'es' | 'fr' | 'de' | 'pt' | 'it' | 'nl' | 'pl' | 'tr' | 'uk' | 'ja';
 export const defaults = {
-  language: 'en' as 'en' | 'es' | 'fr' | 'de',
+  language: 'en' as Language,
   startScreen: 'home' as 'home' | 'search' | 'library' | 'liked' | 'studio',
   startup: 'remember' as 'fresh' | 'remember',
   startVolume: 80,
@@ -18,14 +19,17 @@ export const defaults = {
   pauseUnfocused: false,
   online: true,
   autoLyrics: false,
-  homeName: '',
+  /** The Client ID of the person's own Spotify developer app. It isn't a secret. */
+  spotifyId: '',
+  discordOn: false,
+  discordId: '',
 };
 export type Settings = typeof defaults;
 export const useSettings = create<Settings & { update(p: Partial<Settings>): void }>((set) => ({ ...defaults, update: (p) => set(p) }));
 export const settingsData = (): Settings => { const s = useSettings.getState(); return Object.fromEntries(Object.keys(defaults).map((k) => [k, s[k as keyof Settings]])) as Settings; };
 
 const ALLOWED: Partial<Record<keyof Settings, readonly unknown[]>> = {
-  language: ['en', 'es', 'fr', 'de'], startScreen: ['home', 'search', 'library', 'liked', 'studio'], startup: ['fresh', 'remember'], repeat: ['off', 'all', 'one'],
+  language: ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'uk', 'ja'], startScreen: ['home', 'search', 'library', 'liked', 'studio'], startup: ['fresh', 'remember'], repeat: ['off', 'all', 'one'],
   quality: ['standard', 'high'], reducedMotion: ['system', 'on', 'off'], performance: ['smooth', 'balanced', 'saver'],
 };
 const LIMITS: Partial<Record<keyof Settings, [number, number]>> = { startVolume: [0, 100], crossfade: [0, 12], renderScale: [40, 100] };

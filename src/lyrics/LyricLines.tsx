@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { LocateFixed } from 'lucide-react';
-import type { Lyrics } from '../library/types';
+import type { Lyrics, Word } from '../library/types';
 import type { Theme } from '../theme/schema';
 import { mix } from '../theme/color';
 import { fontStack } from '../theme/css';
@@ -15,6 +15,8 @@ export function effectsOf(l: Style) {
     ? { fade: l.fxFade, karaoke: l.fxKaraoke, glow: l.fxGlow, slide: l.fxSlide, type: l.fxType }
     : { fade: only('fade') || only('glow') || only('karaoke') || only('slide'), karaoke: only('karaoke'), glow: only('glow'), slide: only('slide'), type: only('typewriter') };
 }
+/** Puts syllables of one word together so a line never breaks inside it. */
+function groups(w: Word[]): number[][] { const out: number[][] = [[]]; w.forEach((x, i) => { out.at(-1)!.push(i); if (!x.join && i < w.length - 1) out.push([]); }); return out; }
 interface Props { lyrics: Lyrics; style: Style; now(): number; running: boolean; tick?: number; onSeek?(t: number): void; size?: number }
 
 /** Shows lyrics and follows the song. Used by the player and by the Studio preview, each with its own clock. */
@@ -79,7 +81,7 @@ export function LyricLines({ lyrics, style, now, running, tick, onSeek, size = s
         {lines.map((l, i) => {
           const on = synced && i === active;
           const body = !l.text ? <span className="ly-rest" aria-hidden="true"><i /><i /><i /></span>
-            : on && byWord ? words[i].map((w, k) => <span key={k}><span data-line={i} className={`ly-word${fx.karaoke ? ' k' : ''}${fx.type ? ' tw' : ''}`} ref={(e) => { if (e) wordEls.current[k] = e; }}>{w.text}</span>{' '}</span>)
+            : on && byWord ? groups(words[i]).map((g) => <span key={g[0]}><span className="ly-group">{g.map((k) => <span key={k} data-line={i} className={`ly-word${fx.karaoke ? ' k' : ''}${fx.type ? ' tw' : ''}`} ref={(e) => { if (e) wordEls.current[k] = e; }}>{words[i][k].text}</span>)}</span>{' '}</span>)
             : l.text;
           const cls = `ly${on ? ' on' : ''}${synced && i < active ? ' past' : ''}`;
           return synced && onSeek

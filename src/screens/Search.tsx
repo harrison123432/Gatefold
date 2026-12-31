@@ -5,15 +5,16 @@ import { useSettings } from '../app/settings';
 import { useUi } from '../app/ui';
 import { albumsOf, artistsOf, rank, useLibrary, useTracks } from '../library/store';
 import type { Track } from '../library/types';
+import { useSpotify } from '../providers/spotify';
 import { searchAudius } from '../providers/audius';
 import { Button, Empty, IconButton } from '../ui/kit';
-import { artsOf, Tile, TrackList } from '../ui/music';
+import { artsOf, SpotifyIcon, Tile, TrackList } from '../ui/music';
 
 type Filter = 'all' | 'songs' | 'albums' | 'artists' | 'playlists' | 'files' | 'audius';
 const best = <T,>(l: T[], score: (x: T) => number) => l.map((x) => ({ x, s: score(x) })).filter((r) => r.s > 0).sort((a, b) => b.s - a.s).map((r) => r.x);
 
 export function SearchScreen() {
-  const tracks = useTracks(), lib = useLibrary(), online = useSettings((s) => s.online), go = useUi((s) => s.go);
+  const tracks = useTracks(), lib = useLibrary(), settingOnline = useSettings((s) => s.online), spotify = useSpotify((s) => s.on), online = settingOnline && !spotify, go = useUi((s) => s.go);
   const [q, setQ] = useState(''), [filter, setFilter] = useState<Filter>('all'), [open, setOpen] = useState(false), [pick, setPick] = useState(-1);
   const dq = useDeferredValue(q.trim()), input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (matchMedia('(hover: hover)').matches) input.current?.focus(); }, []);
@@ -42,7 +43,7 @@ export function SearchScreen() {
       {q && <IconButton icon={X} label={t('clear')} onClick={() => { setQ(''); input.current?.focus(); }} />}
       {open && q.trim() && suggestions.length > 0 && <ul id="suggest" role="listbox" className="suggest">{suggestions.map((s, i) => <li key={s} id={`sg-${i}`} role="option" aria-selected={i === pick} onPointerDown={(e) => { e.preventDefault(); use(s); }}><Icon size={16} />{s}</li>)}</ul>}
     </form>
-    <div className="chips">{filters.map(([f, n]) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{n}</button>)}</div>
+    <div className="chips">{spotify && <button className="chip" onClick={() => go('spotify', dq ? `search:${dq}` : undefined)}><SpotifyIcon size={16} /> Search Spotify</button>}{filters.map(([f, n]) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{n}</button>)}</div>
     {!dq ? <>{lib.searches.length > 0 && <section><header className="sec-head"><h2>Recent searches</h2><Button kind="quiet" onClick={lib.clearSearches}>{t('clear')}</Button></header><div className="pick">{lib.searches.map((s) => <button key={s} onClick={() => use(s)}><Clock3 size={18} />{s}</button>)}</div></section>}
       <section><h2>Browse genres</h2><div className="genres">{[...new Set(tracks.map((x) => x.genre).filter(Boolean))].slice(0, 12).map((g) => { const l = tracks.filter((x) => x.genre === g); return <button key={g} onClick={() => use(g)}><span>{g}</span>{artsOf(l)[0] && <img src={artsOf(l)[0]} alt="" />}</button>; })}</div></section></>
       : filter === 'audius' ? (web.state === 'error' ? <Empty title="Audius isn't available">{web.error}</Empty> : web.state === 'busy' ? <p className="muted"><Loader2 className="spinner" size={18} /> Searching Audius…</p> : web.list.length ? <TrackList tracks={web.list} label="Audius results" /> : <Empty title={dq.length < 2 ? 'Keep typing' : `Nothing on Audius for “${dq}”`} />)

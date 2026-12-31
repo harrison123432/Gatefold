@@ -20,4 +20,5 @@ const toTrack = (r: Raw): Track => ({
   addedAt: Date.now(), format: 'Stream', downloadable: r.is_downloadable === true,
 });
 export const searchAudius = (q: string, signal?: AbortSignal) => call(`/tracks/search?query=${encodeURIComponent(q)}`, signal);
+export const trendingAudius = (genre: string) => call(`/tracks/trending${genre ? `?genre=${encodeURIComponent(genre)}` : ''}`);
 export const audiusStream = (id: string) => `${API}/tracks/${encodeURIComponent(id.replace('audius:', ''))}/stream?${APP}`;

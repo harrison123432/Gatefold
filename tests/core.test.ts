@@ -3,7 +3,11 @@ import { PRESETS } from '../src/theme/presets';
 import { parseProfile, profileFilename, ProfileError, serialiseProfile } from '../src/theme/profileFile';
 import { contrast, fromHsv, readable, toHsv } from '../src/theme/color';
 import { setPath } from '../src/theme/schema';
-import { lineAt, parseLyrics, toLrc, wordsOf } from '../src/lyrics/lrc';
+import { lineAt, lyricsfileToLrc, parseLyrics, syllables, toLrc, wordsOf } from '../src/lyrics/lrc';
+import { chooseNext } from '../src/station/station';
+import { locate } from '../src/audio/connect';
+import { toTracks } from '../src/providers/spotify';
+import type { Track } from '../src/library/types';
 import { SONGS, songLength, songLines } from '../src/audio/songs';
 
 const file = (theme: unknown, extra = {}) => JSON.stringify({ format: 'gatefold-theme', version: 1, name: 'Test', theme, ...extra });
@@ -64,4 +68,34 @@ describe('built-in songs', () => {
     for (const c of [l, r]) for (const v of c) { if (!Number.isFinite(v)) bad++; peak = Math.max(peak, Math.abs(v)); energy += v * v; }
     expect(bad).toBe(0); expect(peak).toBeLessThan(0.95); expect(Math.sqrt(energy / l.length / 2)).toBeGreaterThan(0.08); expect(Math.abs(l[l.length - 1])).toBeLessThan(0.01);
   });
+});
+
+describe('syllables', () => {
+  it('splits words where they are sung', () => {
+    expect(syllables('water')).toEqual(['wa', 'ter']); expect(syllables('window')).toEqual(['win', 'dow']);
+    for (const w of ['time', 'light', 'gone,', 'walked', 'the', 'I', "don't"]) expect(syllables(w)).toEqual([w]);
+    for (const w of ['remember', 'everything', 'yesterday', 'rhythm', 'quiet']) expect(syllables(w).join('')).toBe(w);
+  });
+  it('keeps joined syllables through saving and loading', () => {
+    const src = '[00:01.00]<00:01.00>wa<00:01.40>ter <00:02.00>falls', l = parseLyrics(src, 10, 'x');
+    expect(l.lines[0].text).toBe('water falls'); expect(l.lines[0].words!.map((w) => !!w.join)).toEqual([true, false, false]);
+    expect(parseLyrics(toLrc(l), 10, 'x').lines[0].words!.map((w) => [w.text, !!w.join])).toEqual([['wa', true], ['ter', false], ['falls', false]]);
+  });
+  it('reads word timings from LRCLIB', () => {
+    const lrc = lyricsfileToLrc("version: 1\nlines:\n- text: 'It''s on'\n  start_ms: 1000\n  end_ms: 3000\n  words:\n  - text: 'It''s '\n    start_ms: 1000\n  - text: on\n    start_ms: 2000\n- text: Plain\n  start_ms: 4000\nplain: |\n  x")!, l = parseLyrics(lrc, 10, 'x');
+    expect(l.lines.filter((x) => x.text).map((x) => [x.t, x.text])).toEqual([[1, "It's on"], [4, 'Plain']]); expect(l.lines[0].words!.map((w) => w.t)).toEqual([1, 2]);
+    expect(lyricsfileToLrc('lines:\n- text: a\n  start_ms: 5')).toBeNull();
+  });
+});
+describe('endless station', () => {
+  const tr = (id: string, artist: string): Track => ({ id, source: 'local', title: id, artist, album: '', albumArtist: artist, genre: '', trackNo: 0, duration: 100, addedAt: 0 });
+  const pool = ['a', 'b', 'c', 'd', 'e', 'f'].map((x, i) => tr(x, `artist ${i}`)), taste = { plays: { a: 6 }, skips: { f: 5 }, liked: ['a'], recent: [] };
+  const count = (blend: 'familiar' | 'balanced' | 'fresh') => { const n: Record<string, number> = {}; for (let i = 0; i < 500; i++) { const t = chooseNext(pool, taste, blend, [], '', () => (i + 0.5) / 500)!; n[t.id] = (n[t.id] ?? 0) + 1; } return n; };
+  it('prefers liked songs and avoids skipped ones', () => { const n = count('balanced'); expect(n.a).toBeGreaterThan(n.b); expect(n.f ?? 0).toBeLessThan(n.b / 3); });
+  it('follows the familiar and new choices', () => { expect(count('familiar').a).toBeGreaterThan(count('fresh').a * 2); });
+  it('never repeats a held song unless it must', () => { for (let i = 0; i < 50; i++) expect(chooseNext(pool, taste, 'balanced', ['a', 'b', 'c', 'd', 'e'], '', () => i / 50)!.id).toBe('f'); expect(chooseNext(pool.slice(0, 2), taste, 'balanced', ['a', 'b'], '', () => 0.99)!.id).toBe('a'); });
+});
+describe('Spotify', () => {
+  it('skips songs that cannot be played', () => { const r = { id: '1', uri: 'spotify:track:1', name: 'x', duration_ms: 1000 }; expect(toTracks([r, null, { ...r, is_local: true }, { ...r, type: 'episode' }, { ...r, is_playable: false }]).length).toBe(1); });
+  it('finds the song Spotify is on', () => { const q = ['a', 'b', 'a', 'c'], n = (id: string) => id.toUpperCase(); expect(locate(q, 1, { id: 'a', name: '' }, n)).toBe(2); expect(locate(q, 1, { id: 'zz', name: 'A' }, n)).toBe(2); expect(locate(q, 1, { id: 'zz', name: 'other' }, n)).toBe(-1); });
 });

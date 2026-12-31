@@ -1,0 +1,11 @@
+appId: app.gatefold.player
+productName: Gatefold
+copyright: Gatefold
+directories: { output: release, buildResources: build }
+files: [dist/index.html, electron/**, package.json]
+artifactName: Gatefold-${version}-${os}-${arch}.${ext}
+publish: { provider: github, owner: harrison123432, repo: gatefold, releaseType: release }
+win: { target: [{ target: nsis, arch: [x64] }], icon: build/icon.png }
+nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, artifactName: 'Gatefold-Setup-${version}.${ext}' }
+mac: { target: [{ target: dmg, arch: [x64, arm64] }, { target: zip, arch: [x64, arm64] }], category: public.app-category.music, icon: build/icon.png }
+linux: { target: [AppImage, deb], category: AudioVideo, icon: build/icon.png, maintainer: Gatefold, synopsis: A customisable music player }

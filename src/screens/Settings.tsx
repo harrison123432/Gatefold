@@ -5,6 +5,8 @@ import { restoreSettings, settingsData, useSettings, type Settings as S } from '
 import { saveFile } from '../app/save';
 import { t } from '../app/i18n';
 import { openDialog, toast, useUi } from '../app/ui';
+import { desktop, useDesktop } from '../desktop/bridge';
+import { useSpotify } from '../providers/spotify';
 import { persistent } from '../library/db';
 import { restoreUserData, useLibrary, userData } from '../library/store';
 import { activeProfile, allProfiles, backupThemes, restoreThemes, useTheme } from '../theme/store';
@@ -31,12 +33,24 @@ function restore() {
   });
 }
 
+const UPDATE = { idle: 'Checks by itself every few hours.', checking: 'Checking…', latest: 'You have the latest version.', downloading: 'Downloading the new version…', ready: 'A new version is ready.', error: "The update check didn't work. It will try again later.", unavailable: 'Updates only work in the installed app.' };
+function DesktopPart() {
+  const s = useSettings(), { update, discord } = useDesktop(), spotify = useSpotify(), bad = s.discordId !== '' && !/^\d{17,20}$/.test(s.discordId);
+  return <Part title="Desktop app">
+    <div className="field row"><span>Gatefold {desktop!.version}<small role="status">{UPDATE[update.state]}{update.state === 'downloading' && update.percent ? ` ${update.percent}%` : ''}</small></span>{update.state === 'ready' ? <Button onClick={() => desktop!.installUpdate()}>Restart and update</Button> : <Button kind="quiet" disabled={update.state === 'checking' || update.state === 'downloading'} onClick={() => void desktop!.checkForUpdates()}>Check for updates</Button>}</div>
+    <div className="field row"><span>Spotify<small>{spotify.on ? `Connected${spotify.name ? ` as ${spotify.name}` : ''}` : 'Not connected'}</small></span><Button kind="quiet" onClick={() => useUi.getState().go('spotify')}>{spotify.on ? 'Open' : 'Set up'}</Button></div>
+    <Toggle label="Show what I'm playing on Discord" hint="People who can see your Discord profile will see the song" value={s.discordOn} onChange={(discordOn) => s.update({ discordOn })} />
+    {s.discordOn && <><label className="field"><span>Discord application ID</span><input inputMode="numeric" placeholder="17 to 20 digits" value={s.discordId} onChange={(e) => s.update({ discordId: e.target.value.trim() })} /></label>
+      <p className="muted" role="status">{bad ? 'That should be 17 to 20 digits.' : !s.discordId ? 'Make a free application called Gatefold at discord.com/developers, then copy its Application ID here.' : discord || 'Play a song to connect.'}</p></>}
+  </Part>;
+}
+
 export function SettingsScreen() {
   const s = useSettings(), up = (p: Partial<S>) => s.update(p), th = useTheme(), active = activeProfile(th), lib = useLibrary(), rate = usePlayer((x) => x.rate), [used, setUsed] = useState<number>();
   useEffect(() => { navigator.storage?.estimate?.().then((e) => setUsed(e.usage)).catch(() => {}); }, []);
   return <div className="page settings"><h1>{t('preferences')}</h1>
     <Part title="General">
-      <Choice label="Language" hint="Menus, headings and the player" value={s.language} options={opts({ en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch' })} onChange={(language) => up({ language })} />
+      <Choice label="Language" hint="Menus, headings and the player" value={s.language} options={opts({ en: 'English', es: 'Español', fr: 'Français', de: 'Deutsch', it: 'Italiano', nl: 'Nederlands', pl: 'Polski', pt: 'Português', tr: 'Türkçe', uk: 'Українська', ja: '日本語' })} onChange={(language) => up({ language })} />
       <Choice label="Default screen" value={s.startScreen} options={opts({ home: 'Home', search: 'Search', library: 'Library', liked: 'Liked songs', studio: 'Studio' })} onChange={(startScreen) => up({ startScreen })} />
       <Choice label="When Gatefold opens" value={s.startup} options={opts({ remember: 'Resume last song', fresh: 'Start fresh' })} onChange={(startup) => up({ startup })} />
       <Range label="Default volume" hint="Used when starting fresh" value={s.startVolume} min={0} max={100} unit="%" onChange={(startVolume) => up({ startVolume })} />
@@ -55,7 +69,7 @@ export function SettingsScreen() {
       <Choice label="Repeat" value={s.repeat} options={opts({ off: 'Off', all: 'All', one: 'One song' })} onChange={(repeat) => up({ repeat })} />
     </Part>
     <Part title="Online">
-      <Toggle label="Online services" hint="Audius for streaming and LRCLIB for lyrics" value={s.online} onChange={(online) => up({ online })} />
+      <Toggle label="Online services" hint="Audius for streaming, which rests while Spotify is connected, and LRCLIB for lyrics" value={s.online} onChange={(online) => up({ online })} />
       {s.online && <Toggle label="Find missing lyrics automatically" hint="Sends the song's title and artist to LRCLIB" value={s.autoLyrics} onChange={(autoLyrics) => up({ autoLyrics })} />}
     </Part>
     <Part title="Performance">
@@ -65,6 +79,7 @@ export function SettingsScreen() {
       <Toggle label="Hardware acceleration" hint="Asks the graphics chip to draw backgrounds" value={s.hardware} onChange={(hardware) => up({ hardware })} />
       <Toggle label="Pause backgrounds when the window isn't in use" value={s.pauseUnfocused} onChange={(pauseUnfocused) => up({ pauseUnfocused })} />
     </Part>
+    {desktop && <DesktopPart />}
     <Part title="Data">
       <div className="toolbar"><Button kind="quiet" icon={FileUp} onClick={importProfile}>Import Profile</Button><Button kind="quiet" icon={Download} onClick={() => openDialog(<ExportDialog profile={{ ...active, theme: th.theme }} />)}>Export Profile</Button><Button kind="quiet" icon={Archive} onClick={() => void backup()}>Back up settings</Button><Button kind="quiet" icon={ArchiveRestore} onClick={restore}>Restore settings</Button></div>
       <p className="muted">A backup holds settings, profiles, playlists, likes and lyrics. Music files, artist photos and video backgrounds are not included.{used !== undefined && ` Gatefold is using ${bytes(used)} on this device.`}{!persistent && ' This browser is blocking storage, so changes will be lost when you close the page.'}</p>

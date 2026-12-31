@@ -1,4 +1,5 @@
 import type { LyricLine, Track } from '../library/types';
+import { syllables } from '../lyrics/lrc';
 import { covers } from './covers';
 
 /** Original songs, composed as data and performed by synth.ts, so the app has music without shipping recordings. */
@@ -50,15 +51,15 @@ export const INTRO = 2;
 export const songBars = (s: Song) => (s.verses.length ? INTRO + s.verses.length * 8 + (s.verses.length - 1) * 2 + 3 : 24);
 export const songLength = (s: Song) => songBars(s) * barLength(s);
 
-/** Each word lands on an eighth note. The lead instrument plays the same rhythm, so the highlight matches what you hear. */
+/** Each syllable lands on an eighth note. The lead instrument plays the same rhythm, so the highlight matches what you hear. */
 export function songLines(s: Song): LyricLine[] {
   const bar = barLength(s), eighth = beat(s) / 2, out: LyricLine[] = [];
   s.verses.forEach((v, vi) => {
     v.forEach((text, li) => {
       const t = (INTRO + vi * 10 + li * 2) * bar;
-      const parts = text.split(' '), n = parts.length;
+      const parts = text.split(' ').flatMap((w) => { const s = syllables(w); return s.map((x, i) => ({ text: x, join: i < s.length - 1 })); }), n = parts.length;
       const slots = parts.map((_, i) => Math.floor((i * 13) / n));
-      const words = parts.map((w, i) => ({ text: w, t: t + slots[i] * eighth, d: (i + 1 < n ? slots[i + 1] - slots[i] : 2.5) * eighth }));
+      const words = parts.map((w, i) => ({ ...(w.join ? w : { text: w.text }), t: t + slots[i] * eighth, d: (i + 1 < n ? slots[i + 1] - slots[i] : 2.5) * eighth }));
       out.push({ t, end: t + 2 * bar, text, words });
     });
     // An empty line marks the break between verses.
