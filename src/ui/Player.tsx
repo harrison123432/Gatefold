@@ -189,6 +189,6 @@ export function Overlay() {
       {(full || !centred) && <div className="ov-side">{side === 'queue' && !full ? <Queue inline /> : <SongLyrics track={track} size={full ? undefined : Math.min(theme.lyrics.size, 30)} />}</div>}
       {style && <aside className="ov-style" aria-label="Lyrics style"><header><h2>Lyrics style</h2><IconButton icon={X} label={tr('close')} onClick={() => setStyle(false)} /></header><LyricsPanel /></aside>}
     </div>
-    {full && <footer className="ov-mini"><Cover src={track.art} /><div className="dock-text"><b>{track.title}</b><span>{track.artist}</span></div><Seek /><Transport /></footer>}
+    {full && <footer className="ov-mini"><Cover src={track.art} /><div className="ov-song"><div className="dock-text"><b>{track.title}</b><span>{track.artist}</span></div><SpotifyLink track={track} /></div><Seek /><Transport /></footer>}
   </section>;
 }
