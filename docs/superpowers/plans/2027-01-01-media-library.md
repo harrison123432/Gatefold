@@ -25,21 +25,21 @@
 
 ### Task 1: Server
 Files: `migrations/0001_init.sql`, `worker/{index,auth,uploads,items}.ts`, `tests/{server.ts,api.test.ts}`
-- [ ] API tests against a real local Worker: login, invite, lock-out, upload, resume, range, per-profile progress, permissions
-- [ ] Implement; tests pass; commit
+- [x] API tests against a real local Worker: login, invite, lock-out, upload, resume, range, per-profile progress, permissions
+- [x] Implement; tests pass; commit
 
 ### Task 2: Shared rules
 Files: `shared/{types,names,watching,mp4}.ts`, `tests/shared.test.ts`
 Produces: `parseName(file)`, `nextEpisode(items, item)`, `continueWatching(items)`, `isFinished(position, duration)`, `inspectMp4(blob)`
-- [ ] Tests, implementation, commit
+- [x] Tests, implementation, commit
 
 ### Task 3: Website
 Files: `web/*`, `public/*`, `e2e/watch.mjs`
-- [ ] Log in, Home, show page, upload, player with resume and auto-next, installable
-- [ ] Browser test: upload real H.264 files, watch, resume in a second browser, auto-next, phone size
+- [x] Log in, Home, show page, upload, player with resume and auto-next, installable
+- [x] Browser test: upload real H.264 files, watch, resume in a second browser, auto-next, phone size
 
 ### Task 4: Running it
 Files: `media/README.md`
-- [ ] Local use, going live, costs, limits
+- [x] Local use, going live, costs, limits
 
 The Apple TV app gets its own plan: it needs a Mac.

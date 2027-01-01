@@ -1,0 +1,69 @@
+# Matinee
+
+A private website for your own films and TV shows. Upload a video once, watch it on any device, and carry on where you left off. It's a separate product from Gatefold and shares no code with it, so this folder can move to its own repository.
+
+"Matinee" is a working name.
+
+## Try it on your computer
+
+You need [Node.js](https://nodejs.org) 22.18 or newer.
+
+```sh
+cd media
+npm install
+cp .dev.vars.example .dev.vars   # then choose your own invite code in .dev.vars
+npm run dev                      # open the address it prints
+```
+
+Videos added this way stay on that computer, in `media/.wrangler`.
+
+## Put it online
+
+You need a [Cloudflare](https://dash.cloudflare.com/sign-up) account with R2 storage turned on. Run these in `media`:
+
+```sh
+npx wrangler login
+npx wrangler d1 create matinee               # copy the database_id it prints into wrangler.jsonc
+npx wrangler r2 bucket create matinee-media
+npx wrangler deploy --dry-run                # checks the settings without changing anything
+npm run deploy                               # prints your website's address
+npx wrangler secret put INVITE_CODE          # type a long code that only you know
+```
+
+Make your own profile first: the first profile is the owner, who can edit or delete anything. Then give the invite code to anyone you want to let in. Until the code is set, nobody can make a profile.
+
+`MAX_STORAGE_GB` in `wrangler.jsonc` stops uploads at 500 GB so the bill can't run away. R2 costs are on [Cloudflare's pricing page](https://developers.cloudflare.com/r2/pricing/).
+
+Logging in does deliberately slow password maths, which can go over the [10 ms per request](https://developers.cloudflare.com/workers/platform/limits/) that Cloudflare's free plan allows. If logging in fails online, switch the account to the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/), which starts at $5 a month.
+
+## Put it on a device
+
+- **iPhone:** open the site in Safari, tap Share, then Add to Home Screen.
+- **Windows:** open the site in Edge or Chrome and choose Install from the address bar or menu.
+- **Apple TV:** needs its own app, which isn't built yet.
+
+## What it plays
+
+MP4 files with ordinary (8-bit) H.264 video and AAC sound. Anything else is turned away with the reason before it uploads. [HandBrake](https://handbrake.fr) is a free program that converts other files.
+
+## Limits
+
+- There's no way to reset a forgotten password yet.
+- Everyone with a profile sees the whole library.
+- Uploads need the page kept open. If one is interrupted, choose the same file again within 6 days and it carries on.
+
+## How the code is laid out
+
+| Folder | What it does |
+| --- | --- |
+| `worker` | The server: profiles, uploads, library, playback, saved places. |
+| `shared` | Rules used on both sides: file names, Continue watching, the MP4 check. |
+| `web`, `public` | The website. |
+| `migrations` | The database's tables. |
+
+## Tests
+
+```sh
+npm test            # server and rules, against a real local server; needs ffmpeg
+npm run test:e2e    # uploads and watches real videos in a browser; needs ffmpeg and Playwright
+```
