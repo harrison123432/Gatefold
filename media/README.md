@@ -6,7 +6,7 @@ A private website for your own films and TV shows. Upload a video once, watch it
 
 ## Try it on your computer
 
-You need [Node.js](https://nodejs.org) 22.18 or newer.
+You need [Node.js](https://nodejs.org) 22.19 or newer, on Windows or on a Mac with macOS 13.5 or later. Cloudflare's tools don't run on older versions of macOS.
 
 ```sh
 cd media
