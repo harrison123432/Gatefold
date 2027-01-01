@@ -6,60 +6,70 @@ struct HomeView: View {
     @EnvironmentObject private var store: Store
     @Environment(\.scenePhase) private var phase
     @State private var path: [Page] = []
+    @State private var leaving = false
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 50) {
-                    if let problem = store.problem {
-                        HStack(spacing: 30) { Text(problem); Button("Try again") { Task { await store.refresh() } } }
-                    }
-                    if store.loaded && store.items.isEmpty {
-                        Text("Nothing here yet. Add films and shows on the website and they’ll appear here.").font(.title3)
-                    }
-                    shelf("Continue watching", store.items.continueWatching) { item in
-                        Card(item: item, title: item.title, detail: item.kind == .movie ? item.status : "\(item.number) · \(item.started ? item.status : "Up next")") { store.playing = item }
-                            .contextMenu {
-                                Button(item.kind == .movie ? "Forget my place" : "Forget my place in this show", role: .destructive) {
-                                    let group = item.kind == .movie ? [item] : store.items.episodes(of: item.title)
-                                    Task { await store.forget(group) }
-                                }
-                            }
-                    }
-                    shelf("Films", store.items.films) { item in
-                        Card(item: item, title: item.title, detail: item.status) { path.append(.film(item.id)) }
-                    }
-                    shelf("TV shows", store.items.shows) { item in
-                        let count = store.items.episodes(of: item.title).count
-                        Card(item: item, title: item.title, detail: count == 1 ? "1 episode" : "\(count) episodes", bar: false) { path.append(.show(item.title)) }
-                    }
-                    HStack(spacing: 30) {
-                        Text("Matinee").font(.system(.title2, design: .serif).weight(.heavy)).foregroundStyle(gold)
-                        Spacer()
-                        Text(store.name).foregroundStyle(.secondary)
-                        Button("Log out") { Task { await store.logOut() } }
-                    }
-                    .focusSection()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 40)
-            }
-            .scrollClipDisabled()
-            .background(ink.ignoresSafeArea())
-            .navigationDestination(for: Page.self) { page in
-                Group {
-                    switch page {
-                    case .film(let id): if let film = store.items.first(where: { $0.id == id }) { FilmView(item: film) } else { Gone() }
-                    case .show(let title): if store.items.episodes(of: title).isEmpty { Gone() } else { ShowView(title: title) }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(ink.ignoresSafeArea())
-            }
+            // Nothing can be chosen until the library arrives, so the remote starts on the first video and not on Log out.
+            if store.loaded || store.problem != nil { shelves } else { ProgressView() }
         }
         .task { await store.refresh() }
         .onChange(of: phase) { _, now in if now == .active && store.playing == nil { Task { await store.refresh() } } }
         .fullScreenCover(item: $store.playing) { PlayerScreen(id: $0.id) }
+        .alert("Log out on this Apple TV?", isPresented: $leaving) {
+            Button("Log out", role: .destructive) { Task { await store.logOut() } }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var shelves: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 50) {
+                if let problem = store.problem {
+                    HStack(spacing: 30) { Text(problem); Button("Try again") { Task { await store.refresh() } } }
+                }
+                if store.loaded && store.items.isEmpty {
+                    Text("Nothing here yet. Add films and shows on the website and they’ll appear here.").font(.title3)
+                }
+                shelf("Continue watching", store.items.continueWatching) { item in
+                    Card(item: item, title: item.title, detail: item.kind == .movie ? item.status : "\(item.number) · \(item.started ? item.status : "Up next")") { store.playing = item }
+                        .contextMenu {
+                            Button(item.kind == .movie ? "Forget my place" : "Forget my place in this show", role: .destructive) {
+                                let group = item.kind == .movie ? [item] : store.items.episodes(of: item.title)
+                                Task { await store.forget(group) }
+                            }
+                        }
+                }
+                shelf("Films", store.items.films) { item in
+                    Card(item: item, title: item.title, detail: item.status) { path.append(.film(item.id)) }
+                }
+                shelf("TV shows", store.items.shows) { item in
+                    let count = store.items.episodes(of: item.title).count
+                    Card(item: item, title: item.title, detail: count == 1 ? "1 episode" : "\(count) episodes", bar: false) { path.append(.show(item.title)) }
+                }
+                HStack(spacing: 30) {
+                    Text("Matinee").font(.system(.title2, design: .serif).weight(.heavy)).foregroundStyle(gold)
+                    Spacer()
+                    Text(store.name).foregroundStyle(.secondary)
+                    Button("Log out") { leaving = true }
+                }
+                .focusSection()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 40)
+        }
+        .scrollClipDisabled()
+        .background(ink.ignoresSafeArea())
+        .navigationDestination(for: Page.self) { page in
+            Group {
+                switch page {
+                case .film(let id): if let film = store.items.first(where: { $0.id == id }) { FilmView(item: film) } else { Gone() }
+                case .show(let title): if store.items.episodes(of: title).isEmpty { Gone() } else { ShowView(title: title) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(ink.ignoresSafeArea())
+        }
     }
 
     @ViewBuilder

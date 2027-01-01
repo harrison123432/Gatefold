@@ -14,6 +14,7 @@ final class WatchTests: XCTestCase {
         let film = app.buttons["The Long Night, 0:48 left"].firstMatch
         XCTAssertTrue(film.waitForExistence(timeout: 60))
         sleep(4); picture("1-home")
+        XCTAssertTrue(film.hasFocus, "the remote starts on the first video")
 
         remote.press(.select)
         sleep(12); picture("2-film")
