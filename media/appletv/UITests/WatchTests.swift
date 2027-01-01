@@ -17,20 +17,27 @@ final class WatchTests: XCTestCase {
 
         remote.press(.select)
         sleep(12); picture("2-film")
-        remote.press(.menu); sleep(1)
-        if !app.staticTexts["Continue watching"].firstMatch.exists { remote.press(.menu) }
-        XCTAssertTrue(app.staticTexts["Continue watching"].firstMatch.waitForExistence(timeout: 15))
+        goBack(in: app, to: app.staticTexts["Continue watching"].firstMatch)
 
         sleep(2); remote.press(.down); sleep(1); remote.press(.down); sleep(1); remote.press(.select)
         XCTAssertTrue(app.buttons["Play season 1, episode 1"].waitForExistence(timeout: 15))
         sleep(2); picture("3-show")
         remote.press(.select)
         sleep(24); picture("4-next-episode")
-        remote.press(.menu); sleep(1)
-        let resume = app.buttons["Resume season 1, episode 2"]
-        if !resume.waitForExistence(timeout: 4) { remote.press(.menu) }
-        XCTAssertTrue(resume.waitForExistence(timeout: 15))
+        goBack(in: app, to: app.buttons["Resume season 1, episode 2"])
         picture("5-after")
+    }
+
+    /// The first press may only hide the player's controls.
+    @MainActor
+    private func goBack(in app: XCUIApplication, to place: XCUIElement) {
+        XCUIRemote.shared.press(.menu)
+        if place.waitForExistence(timeout: 12) { return }
+        picture("after-one-press")
+        XCUIRemote.shared.press(.menu)
+        if place.waitForExistence(timeout: 12) { return }
+        picture("lost")
+        XCTFail("Back didn’t return to \(place). On screen: \(app.debugDescription)")
     }
 
     @MainActor
