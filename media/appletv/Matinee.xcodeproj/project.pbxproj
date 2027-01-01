@@ -1,0 +1,505 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		022C1F43C25A8DC2DB157B9F /* WatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 286C9680ED59DBF954A90B10 /* WatchTests.swift */; };
+		02DBEF3981A960B39B722ED1 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EA9AE48C855BA758331186 /* Player.swift */; };
+		06A40DF18FE24F34D2EA4B4B /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63EA2601EB2CAF392239F8A0 /* LoginView.swift */; };
+		0977EFDAACE0230EFD541823 /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0058EDFE9A1678B80F4A8F72 /* Store.swift */; };
+		1BF572F0FFEFD5AA50284A19 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95609A308164DA9A61ACCFE /* Models.swift */; };
+		24155B3EE9D5143D4C510B3A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A48CEEDB92D24B224677ACD /* Assets.xcassets */; };
+		3C35F618D6B6297B4D81841D /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEECEEF58BC554DAD5509EE6 /* HomeView.swift */; };
+		814CA8C9EE61EFEDF5F0FDE8 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1D4AA8D5637FB8A779F76F0 /* Foundation.framework */; };
+		830F8DA3D933FFBB06E8AADE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1D4AA8D5637FB8A779F76F0 /* Foundation.framework */; };
+		8ED9268DA762A8E68CAD9E9D /* MatineeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE345CE263BE5BA4629D8C1 /* MatineeApp.swift */; };
+		B355C79B5C4C44D0E6DCB33B /* Client.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC1E876CE830693BB99D522C /* Client.swift */; };
+		DB2A0888834464456BE4F71A /* Watching.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BBB798FD6BC07B9C44B94E /* Watching.swift */; };
+		F675E16020BBA68B05D8CE57 /* TitleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AC77E35DB5A26EBB92B423E /* TitleViews.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4E37691467CEADB1115E7A54 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 466F90CB55E55B2F153CD823 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AE41B045C803416511304B67;
+			remoteInfo = Matinee;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0058EDFE9A1678B80F4A8F72 /* Store.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		286C9680ED59DBF954A90B10 /* WatchTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchTests.swift; sourceTree = "<group>"; };
+		2A48CEEDB92D24B224677ACD /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		359B807224910D40CCF4DEE9 /* Matinee.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Matinee.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		63EA2601EB2CAF392239F8A0 /* LoginView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		8AC77E35DB5A26EBB92B423E /* TitleViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TitleViews.swift; sourceTree = "<group>"; };
+		A410D250F6507A2B7E5619D7 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A95609A308164DA9A61ACCFE /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B1E52B68F7B774E759EEF672 /* MatineeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MatineeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C2EA9AE48C855BA758331186 /* Player.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		CC1E876CE830693BB99D522C /* Client.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Client.swift; sourceTree = "<group>"; };
+		D0BBB798FD6BC07B9C44B94E /* Watching.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Watching.swift; sourceTree = "<group>"; };
+		D1D4AA8D5637FB8A779F76F0 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/AppleTVOS.platform/Developer/SDKs/AppleTVOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		FAE345CE263BE5BA4629D8C1 /* MatineeApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MatineeApp.swift; sourceTree = "<group>"; };
+		FEECEEF58BC554DAD5509EE6 /* HomeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		53830A62EE59AA9FD8EF844E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				830F8DA3D933FFBB06E8AADE /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D6209C40FDE746A2224B7E85 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				814CA8C9EE61EFEDF5F0FDE8 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		23D747DFD2427F5577D59739 /* Matinee */ = {
+			isa = PBXGroup;
+			children = (
+				8BBDB2EC0A5816B3526438EB /* App */,
+				25A0B7DF2B3EC35555949F2D /* Core */,
+				2A48CEEDB92D24B224677ACD /* Assets.xcassets */,
+				A410D250F6507A2B7E5619D7 /* Info.plist */,
+			);
+			name = Matinee;
+			path = Matinee;
+			sourceTree = "<group>";
+		};
+		25A0B7DF2B3EC35555949F2D /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				CC1E876CE830693BB99D522C /* Client.swift */,
+				A95609A308164DA9A61ACCFE /* Models.swift */,
+				D0BBB798FD6BC07B9C44B94E /* Watching.swift */,
+			);
+			name = Core;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		64C79334CD35AF3BB00A459A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				359B807224910D40CCF4DEE9 /* Matinee.app */,
+				B1E52B68F7B774E759EEF672 /* MatineeUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		672B17E9FECD22F50BE4F4CF /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				286C9680ED59DBF954A90B10 /* WatchTests.swift */,
+			);
+			name = UITests;
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		8BBDB2EC0A5816B3526438EB /* App */ = {
+			isa = PBXGroup;
+			children = (
+				FEECEEF58BC554DAD5509EE6 /* HomeView.swift */,
+				63EA2601EB2CAF392239F8A0 /* LoginView.swift */,
+				FAE345CE263BE5BA4629D8C1 /* MatineeApp.swift */,
+				C2EA9AE48C855BA758331186 /* Player.swift */,
+				0058EDFE9A1678B80F4A8F72 /* Store.swift */,
+				8AC77E35DB5A26EBB92B423E /* TitleViews.swift */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+		C47C77F80867747723D16C48 /* tvOS */ = {
+			isa = PBXGroup;
+			children = (
+				D1D4AA8D5637FB8A779F76F0 /* Foundation.framework */,
+			);
+			name = tvOS;
+			sourceTree = "<group>";
+		};
+		CDA67E2EE744BF2695BA3870 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				C47C77F80867747723D16C48 /* tvOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		F8CAB5AFA8B2A02EFB3BBE5A = {
+			isa = PBXGroup;
+			children = (
+				64C79334CD35AF3BB00A459A /* Products */,
+				CDA67E2EE744BF2695BA3870 /* Frameworks */,
+				23D747DFD2427F5577D59739 /* Matinee */,
+				672B17E9FECD22F50BE4F4CF /* UITests */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		812BCB633B2E1E416F6F1E29 /* MatineeUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A367D5E7780F6E35B1684448 /* Build configuration list for PBXNativeTarget "MatineeUITests" */;
+			buildPhases = (
+				8FA4C943F517EED576E70A95 /* Sources */,
+				53830A62EE59AA9FD8EF844E /* Frameworks */,
+				310B6066F014200FE225DD89 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				62B6269923CAE9CFFE6FFFD9 /* PBXTargetDependency */,
+			);
+			name = MatineeUITests;
+			productName = MatineeUITests;
+			productReference = B1E52B68F7B774E759EEF672 /* MatineeUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		AE41B045C803416511304B67 /* Matinee */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9BB6649555671539A76C7C16 /* Build configuration list for PBXNativeTarget "Matinee" */;
+			buildPhases = (
+				60EEE4107924BAB8ED30F802 /* Sources */,
+				D6209C40FDE746A2224B7E85 /* Frameworks */,
+				FE4DB83A236A34D7519FFB41 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Matinee;
+			productName = Matinee;
+			productReference = 359B807224910D40CCF4DEE9 /* Matinee.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		466F90CB55E55B2F153CD823 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = DD6B29B39223974058B11F6B /* Build configuration list for PBXProject "Matinee" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = F8CAB5AFA8B2A02EFB3BBE5A;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 64C79334CD35AF3BB00A459A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				AE41B045C803416511304B67 /* Matinee */,
+				812BCB633B2E1E416F6F1E29 /* MatineeUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		310B6066F014200FE225DD89 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FE4DB83A236A34D7519FFB41 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				24155B3EE9D5143D4C510B3A /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		60EEE4107924BAB8ED30F802 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C35F618D6B6297B4D81841D /* HomeView.swift in Sources */,
+				06A40DF18FE24F34D2EA4B4B /* LoginView.swift in Sources */,
+				8ED9268DA762A8E68CAD9E9D /* MatineeApp.swift in Sources */,
+				02DBEF3981A960B39B722ED1 /* Player.swift in Sources */,
+				0977EFDAACE0230EFD541823 /* Store.swift in Sources */,
+				F675E16020BBA68B05D8CE57 /* TitleViews.swift in Sources */,
+				B355C79B5C4C44D0E6DCB33B /* Client.swift in Sources */,
+				1BF572F0FFEFD5AA50284A19 /* Models.swift in Sources */,
+				DB2A0888834464456BE4F71A /* Watching.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8FA4C943F517EED576E70A95 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				022C1F43C25A8DC2DB157B9F /* WatchTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		62B6269923CAE9CFFE6FFFD9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Matinee;
+			target = AE41B045C803416511304B67 /* Matinee */;
+			targetProxy = 4E37691467CEADB1115E7A54 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		4BF3D3E04783F47951156C90 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		6F2DFAC09BE9CF8D9C4EAC9F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.gatefold.matinee.uitests;
+				PRODUCT_NAME = MatineeUITests;
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = Matinee;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		8405275DB0AC40F3661337B5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		AC2A2407CE8EE3CDA279164B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Matinee/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Matinee;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.gatefold.matinee;
+				PRODUCT_NAME = Matinee;
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B581DA070B78F2740535B6CF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Matinee/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Matinee;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.gatefold.matinee;
+				PRODUCT_NAME = Matinee;
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+			};
+			name = Debug;
+		};
+		E71368BC2796A6F374DCCC36 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.gatefold.matinee.uitests;
+				PRODUCT_NAME = MatineeUITests;
+				SDKROOT = appletvos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = Matinee;
+				TVOS_DEPLOYMENT_TARGET = 17.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		9BB6649555671539A76C7C16 /* Build configuration list for PBXNativeTarget "Matinee" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AC2A2407CE8EE3CDA279164B /* Release */,
+				B581DA070B78F2740535B6CF /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A367D5E7780F6E35B1684448 /* Build configuration list for PBXNativeTarget "MatineeUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E71368BC2796A6F374DCCC36 /* Release */,
+				6F2DFAC09BE9CF8D9C4EAC9F /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DD6B29B39223974058B11F6B /* Build configuration list for PBXProject "Matinee" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8405275DB0AC40F3661337B5 /* Debug */,
+				4BF3D3E04783F47951156C90 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 466F90CB55E55B2F153CD823 /* Project object */;
+}

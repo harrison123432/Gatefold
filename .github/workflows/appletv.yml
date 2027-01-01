@@ -1,0 +1,66 @@
+name: Apple TV app
+# Builds the Matinee app in media/appletv and uses it in a simulated Apple TV, against a local copy of the library.
+on:
+  push:
+    paths: ['media/**', '.github/workflows/appletv.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: appletv-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: media
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get the local library ready
+        run: |
+          npm ci & brew install ffmpeg > /dev/null 2>&1 &
+          wait
+          npm run build
+          node appletv/seed.mjs start "$RUNNER_TEMP/url" > "$RUNNER_TEMP/seed.log" 2>&1 &
+          for i in $(seq 90); do [ -f "$RUNNER_TEMP/url" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/seed.log"; test -f "$RUNNER_TEMP/url"
+      - name: Use the app in a simulated Apple TV
+        run: |
+          xcodebuild -version
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          found = [d['udid'] for r, ds in json.load(sys.stdin)['devices'].items() if 'tvOS' in r for d in ds]
+          print(found[-1] if found else '')")
+          test -n "$device" || { echo '::error::No Apple TV simulator on this Mac'; exit 1; }
+          set -o pipefail
+          TEST_RUNNER_MATINEE_URL=$(cat "$RUNNER_TEMP/url") xcodebuild test -project appletv/Matinee.xcodeproj -scheme Matinee \
+            -destination "id=$device" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -derivedDataPath "$RUNNER_TEMP/dd" 2>&1 \
+            | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Matinee|Test Case|t =|\*\* " 
+      - name: Check the places it saved
+        run: node appletv/seed.mjs check "$RUNNER_TEMP/url"
+      - name: Collect pictures
+        if: always()
+        run: |
+          [ -d "$RUNNER_TEMP/result.xcresult" ] || exit 0
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: '${{ runner.temp }}/pictures', if-no-files-found: ignore }
+  device:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for a real Apple TV, unsigned
+        run: |
+          set -o pipefail
+          xcodebuild build -project media/appletv/Matinee.xcodeproj -scheme Matinee -configuration Release -destination 'generic/platform=tvOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*Matinee|\*\* "
+          cd "$RUNNER_TEMP" && mkdir Payload && cp -R dd/Build/Products/Release-appletvos/Matinee.app Payload/ && zip -qry Matinee-unsigned.ipa Payload
+          ls -lh Matinee-unsigned.ipa Payload/Matinee.app
+      - uses: actions/upload-artifact@v4
+        with: { name: Matinee-unsigned, path: '${{ runner.temp }}/Matinee-unsigned.ipa' }
