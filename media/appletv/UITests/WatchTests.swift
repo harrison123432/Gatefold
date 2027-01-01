@@ -22,7 +22,12 @@ final class WatchTests: XCTestCase {
         XCTAssertFalse(trouble.exists, trouble.exists ? trouble.label : "")
         goBack(in: app, to: app.staticTexts["Continue watching"].firstMatch)
 
-        sleep(2); remote.press(.down); sleep(1); remote.press(.down); sleep(1); remote.press(.select)
+        sleep(3); picture("2b-back-home")
+        let show = app.buttons["Harbour Lights, 2 episodes"].firstMatch
+        for _ in 0..<5 where !show.hasFocus { remote.press(.down); sleep(2) }
+        picture("2c-show-chosen")
+        XCTAssertTrue(show.hasFocus, "Down reaches the show")
+        remote.press(.select)
         XCTAssertTrue(app.buttons["Play season 1, episode 1"].waitForExistence(timeout: 15))
         sleep(2); picture("3-show")
         remote.press(.select)
