@@ -9,7 +9,7 @@ const freePort = () => new Promise<number>((ok) => {
 });
 
 /** Runs the real Worker, with its own empty database and storage. Needs `dist` to have been built. */
-export async function startServer(extra: string[] = []): Promise<{ url: string; stop: () => Promise<void> }> {
+export async function startServer(extra: string[] = []): Promise<{ url: string; stop: () => Promise<void>; log: () => string }> {
   const dir = mkdtempSync(join(tmpdir(), 'matinee-')), bin = 'node_modules/wrangler/bin/wrangler.js';
   const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
   execFileSync(process.execPath, [bin, 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', dir], { env, stdio: 'pipe' });
@@ -23,7 +23,7 @@ export async function startServer(extra: string[] = []): Promise<{ url: string; 
   };
   for (let i = 0; i < 120; i++) {
     if (child.exitCode !== null) break;
-    if (await fetch(`${url}/api/auth/me`).then((r) => r.ok, () => false)) return { url, stop };
+    if (await fetch(`${url}/api/auth/me`).then((r) => r.ok, () => false)) return { url, stop, log: () => log };
     await new Promise((r) => setTimeout(r, 250));
   }
   await stop();

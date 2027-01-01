@@ -38,7 +38,12 @@ final class Playback: ObservableObject {
     }
 
     private func load(_ found: Item, from client: Client) {
-        let media = AVPlayerItem(url: client.video(found))
+        let url = client.video(found)
+        // The player fetches the video itself, so hand it the login and say what kind of file it is: the address has no ".mp4".
+        let media = AVPlayerItem(asset: AVURLAsset(url: url, options: [
+            AVURLAssetHTTPCookiesKey: HTTPCookieStorage.shared.cookies(for: url) ?? [],
+            AVURLAssetOverrideMIMETypeKey: "video/mp4",
+        ]))
         media.externalMetadata = [(AVMetadataIdentifier.commonIdentifierTitle, found.title), (.iTunesMetadataTrackSubTitle, found.kind == .episode ? found.number : "")]
             .filter { !$0.1.isEmpty }
             .map { id, text in
@@ -62,7 +67,12 @@ final class Playback: ObservableObject {
     private func statusChanged(_ media: AVPlayerItem, startAt: Double) {
         guard media === player.currentItem else { return }
         switch media.status {
-        case .failed: problem = "This video couldn’t be played. Check your connection and try again."
+        case .failed:
+            problem = "This video couldn’t be played. Check your connection and try again."
+            #if DEBUG
+            let notes = media.errorLog()?.events.map { "\($0.errorStatusCode) \($0.errorComment ?? "")" } ?? []
+            problem! += " \(media.error.map { String(describing: $0 as NSError) } ?? "") \(notes)"
+            #endif
         case .readyToPlay where !placed:
             guard startAt > 0 else { placed = true; player.play(); return }
             media.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in

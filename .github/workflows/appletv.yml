@@ -55,7 +55,9 @@ jobs:
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Matinee|Test Case|t =|\*\* " 
       - name: Check the places it saved
         if: success() || failure()
-        run: node appletv/seed.mjs check "$RUNNER_TEMP/url"
+        run: |
+          grep -E "/video|rror" "$RUNNER_TEMP/url.log" | tail -40 || true
+          node appletv/seed.mjs check "$RUNNER_TEMP/url"
       - name: Collect pictures
         if: always()
         run: |

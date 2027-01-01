@@ -18,6 +18,8 @@ final class WatchTests: XCTestCase {
 
         remote.press(.select)
         sleep(12); picture("2-film")
+        let trouble = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'couldn’t be played'")).firstMatch
+        XCTAssertFalse(trouble.exists, trouble.exists ? trouble.label : "")
         goBack(in: app, to: app.staticTexts["Continue watching"].firstMatch)
 
         sleep(2); remote.press(.down); sleep(1); remote.press(.down); sleep(1); remote.press(.select)

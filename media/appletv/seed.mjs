@@ -48,5 +48,6 @@ if (mode === 'check') {
   await add('one', { kind: 'episode', title: 'Harbour Lights', season: 1, episode: 1 });
   await add('two', { kind: 'episode', title: 'Harbour Lights', season: 1, episode: 2 });
   await call('PUT', `items/${film}/progress`, { position: 12, duration: 60 });
+  setInterval(() => writeFileSync(`${addressFile}.log`, server.log()), 1000);
   writeFileSync(addressFile, url); console.log(`Ready at ${url}`);
 }
