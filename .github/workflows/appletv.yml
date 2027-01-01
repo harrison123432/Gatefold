@@ -10,7 +10,17 @@ concurrency:
   group: appletv-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
+      - run: node media/appletv/seed.mjs videos videos
+      - uses: actions/upload-artifact@v4
+        with: { name: videos, path: videos }
   test:
+    needs: videos
     runs-on: macos-15-intel
     timeout-minutes: 40
     defaults:
@@ -20,15 +30,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: videos, path: '${{ runner.temp }}/videos' }
       - name: Get the local library ready
+        timeout-minutes: 8
         run: |
-          npm ci & brew install ffmpeg > /dev/null 2>&1 &
-          wait
+          npm ci
           npm run build
-          node appletv/seed.mjs start "$RUNNER_TEMP/url" > "$RUNNER_TEMP/seed.log" 2>&1 &
+          node appletv/seed.mjs start "$RUNNER_TEMP/url" "$RUNNER_TEMP/videos" > "$RUNNER_TEMP/seed.log" 2>&1 &
           for i in $(seq 90); do [ -f "$RUNNER_TEMP/url" ] && break; sleep 1; done
           cat "$RUNNER_TEMP/seed.log"; test -f "$RUNNER_TEMP/url"
       - name: Use the app in a simulated Apple TV
+        timeout-minutes: 25
         run: |
           xcodebuild -version
           device=$(xcrun simctl list devices available -j | python3 -c "
