@@ -50,7 +50,10 @@ jobs:
           print(found[-1] if found else '')")
           test -n "$device" || { echo '::error::No Apple TV simulator on this Mac'; exit 1; }
           set -o pipefail
-          TEST_RUNNER_MATINEE_URL=$(cat "$RUNNER_TEMP/url") xcodebuild test -project appletv/Matinee.xcodeproj -scheme Matinee \
+          # Build first and let the simulator finish starting, or it can fail to open the test.
+          xcodebuild build-for-testing -project appletv/Matinee.xcodeproj -scheme Matinee -destination "id=$device" -derivedDataPath "$RUNNER_TEMP/dd" 2>&1 | grep -E "error:|\*\* "
+          xcrun simctl bootstatus "$device" -b | tail -1; sleep 20
+          TEST_RUNNER_MATINEE_URL=$(cat "$RUNNER_TEMP/url") xcodebuild test-without-building -project appletv/Matinee.xcodeproj -scheme Matinee \
             -destination "id=$device" -resultBundlePath "$RUNNER_TEMP/result.xcresult" -derivedDataPath "$RUNNER_TEMP/dd" 2>&1 \
             | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*Matinee|Test Case|t =|\*\* " 
       - name: Check the places it saved
