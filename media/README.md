@@ -40,7 +40,18 @@ Logging in does deliberately slow password maths, which can go over the [10 ms p
 
 - **iPhone:** open the site in Safari, tap Share, then Add to Home Screen.
 - **Windows:** open the site in Edge or Chrome and choose Install from the address bar or menu.
-- **Apple TV:** needs its own app, which isn't built yet.
+- **Apple TV:** has its own app, in `appletv`. See below.
+
+## Apple TV app
+
+It needs tvOS 17 or later. It plays from your library, keeps your place and starts the next episode. Adding, editing and deleting videos stays on the website.
+
+GitHub builds it after each change, on its own Macs: open **Actions**, then **Apple TV app**, and download **Matinee-unsigned** from the newest run with a green tick. Apple only lets a TV run signed apps, so that file has to be signed while it's installed:
+
+- **With a recent Mac (macOS 14.5 or later for Xcode 16):** open `appletv/Matinee.xcodeproj` in Xcode, choose your team under Signing, and run it on the Apple TV.
+- **Without one:** a sideloading tool such as [atvloadly](https://github.com/bitxeno/atvloadly) signs and installs it from Windows. It's made by other people and hasn't been tried with this app. Its makers advise using a separate Apple Account.
+
+With a free Apple Account the app stops opening after 7 days unless it's signed again.
 
 ## What it plays
 
@@ -60,6 +71,7 @@ MP4 files with ordinary (8-bit) H.264 video and AAC sound. Anything else is turn
 | `shared` | Rules used on both sides: file names, Continue watching, the MP4 check. |
 | `web`, `public` | The website. |
 | `migrations` | The database's tables. |
+| `appletv` | The Apple TV app. `project.rb` rebuilds its Xcode project after files are added. |
 
 ## Tests
 

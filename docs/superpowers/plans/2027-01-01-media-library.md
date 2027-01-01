@@ -42,4 +42,4 @@ Files: `web/*`, `public/*`, `e2e/watch.mjs`
 Files: `media/README.md`
 - [x] Local use, going live, costs, limits
 
-The Apple TV app gets its own plan: it needs a Mac.
+The Apple TV app is in `media/appletv`, built and tested by `.github/workflows/appletv.yml`.
