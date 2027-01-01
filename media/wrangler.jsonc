@@ -1,0 +1,11 @@
+{
+  "name": "matinee",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  // Going live: `wrangler d1 create matinee` prints the real database_id to put here.
+  "d1_databases": [{ "binding": "DB", "database_name": "matinee", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "matinee-media" }],
+  // Uploads stop here, so the storage bill can't run away.
+  "vars": { "MAX_STORAGE_GB": "500" }
+}

@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --dir tests",
     "preview": "vite preview --port 4173",
     "test:e2e": "node e2e/playback.mjs && node e2e/looks.mjs && node e2e/lyrics.mjs && node e2e/sizes.mjs && node e2e/extras.mjs && node e2e/words.mjs && node e2e/source.mjs",
     "test:desktop": "node e2e/desktop.mjs",

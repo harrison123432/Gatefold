@@ -1,0 +1,31 @@
+{
+  "name": "matinee",
+  "version": "0.1.0",
+  "description": "A private library for your own films and TV shows",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "dev": "npm run build && npm run db:local && wrangler dev",
+    "test": "npm run build && vitest run",
+    "test:e2e": "npm run build && node e2e/watch.mjs",
+    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^5.0.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261229.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "5.9",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}
