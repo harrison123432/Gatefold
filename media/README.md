@@ -55,7 +55,19 @@ With a free Apple Account the app stops opening after 7 days unless it's signed 
 
 ## What it plays
 
-MP4 files with ordinary (8-bit) H.264 video and AAC sound. Anything else is turned away with the reason before it uploads. [HandBrake](https://handbrake.fr) is a free program that converts other files.
+MP4 files with ordinary (8-bit) H.264 video and AAC sound. Anything else is turned away with the reason before it uploads. Matinee Uploader, below, converts other files.
+
+### Matinee Uploader (Windows)
+
+A small program in `uploader` that gets videos ready for the website. Open **Matinee Uploader.cmd** and choose a folder, or drop files on it. The finished MP4s go in a **Ready to upload** folder beside the originals, which are never changed. You then add them on the website.
+
+- Videos that are already H.264 are moved into an MP4 in seconds with no quality lost. Anything else is converted.
+- Large files are compressed, and each result is scored against the original. A compressed copy is only kept in place of a lossless one if it scores at least 93 out of 100 and is at least 15% smaller.
+- The picture size stays the same, except that anything above 1080p comes down to 1080p.
+- It keeps one soundtrack, English if there is one, and leaves subtitles out, because the library doesn't show them.
+- H.265 files can come out bigger, because H.264 needs more space for the same picture.
+
+The first run downloads [FFmpeg](https://ffmpeg.org), about 106 MB.
 
 ## Limits
 
@@ -71,6 +83,7 @@ MP4 files with ordinary (8-bit) H.264 video and AAC sound. Anything else is turn
 | `shared` | Rules used on both sides: file names, Continue watching, the MP4 check. |
 | `web`, `public` | The website. |
 | `migrations` | The database's tables. |
+| `uploader` | The Windows program that converts and compresses videos. |
 | `appletv` | The Apple TV app. `project.rb` rebuilds its Xcode project after files are added. |
 
 ## Tests

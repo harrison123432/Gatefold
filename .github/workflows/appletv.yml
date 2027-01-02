@@ -2,7 +2,7 @@ name: Apple TV app
 # Builds the Matinee app in media/appletv and uses it in a simulated Apple TV, against a local copy of the library.
 on:
   push:
-    paths: ['media/**', '.github/workflows/appletv.yml']
+    paths: ['media/**', '!media/uploader/**', '!media/README.md', '.github/workflows/appletv.yml']
   workflow_dispatch:
 permissions:
   contents: read
