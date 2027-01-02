@@ -33,7 +33,10 @@ $cafe = 'Caf' + [char]0xE9 + ' S01E02'
 & $ff @quiet -f lavfi -i ($pic -f '3840x2160', 3) -c:v libx264 -preset ultrafast -pix_fmt yuv420p (Join-Path $season 'Big S02E02.mkv')
 & $ff @quiet -f lavfi -i ($pic -f '640x362', 6) -f lavfi -i ($tone -f 6) -c:v mpeg4 -q:v 4 -c:a libmp3lame (Join-Path $season 'Old S02E03.avi')
 & $ff @quiet -f lavfi -i ($pic -f '720x576', 6) -f lavfi -i ($tone -f 6) -vf 'tinterlace=interleave_top,setfield=tff' -c:v mpeg2video -flags +ildct+ilme -b:v 6M -c:a mp2 (Join-Path $season 'Tape S02E04.mpg')
-if ((Get-ChildItem -LiteralPath $show -Recurse -File).Count -ne 6) { throw 'could not make the test videos' }
+# Long enough to be tested in pieces. Neither has a high bitrate, but only the first has room to shrink.
+& $ff @quiet -f lavfi -i ($pic -f '320x180', 100) -c:v libx264 -crf 8 -pix_fmt yuv420p (Join-Path $season 'Long S02E07.mkv')
+& $ff @quiet -f lavfi -i ($pic -f '320x180', 100) -c:v libx264 -crf 32 -pix_fmt yuv420p (Join-Path $season 'Tight S02E08.mkv')
+if ((Get-ChildItem -LiteralPath $show -Recurse -File).Count -ne 8) { throw 'could not make the test videos' }
 # Broken, and two files that would end up with one name.
 [IO.File]::WriteAllBytes((Join-Path $season 'Broken S02E05.mkv'), [byte[]](1..200))
 Copy-Item -LiteralPath (Join-Path $show 'Show S01E01.mkv') -Destination (Join-Path $season 'Same S02E06.mkv')
@@ -48,7 +51,7 @@ Check 'scores every picture as a good match' ($said -match 'picture score' -and 
 Check 'leaves the originals alone' (((& $hashes) -join ',') -eq $originals)
 Check 'leaves nothing half-finished' (-not (Get-ChildItem -LiteralPath $out -Recurse -Filter '*.part'))
 $made = @(Get-ChildItem -LiteralPath $out -Recurse -File)
-Check "makes 8 videos (made $($made.Count))" ($made.Count -eq 8)
+Check "makes 10 videos (made $($made.Count))" ($made.Count -eq 10)
 $a = Join-Path $show 'Show S01E01.mkv'; $b = Join-Path $out 'Show S01E01.mp4'
 Check 'moves the sound across unchanged' ((Packets $a '0:a') -eq (Packets $b '0:a'))
 $frames = { & (Join-Path $bin 'ffmpeg') -v error -i $args[0] -map 0:v -f md5 - }
@@ -57,6 +60,9 @@ $p = Probe (Join-Path $out "$cafe.mp4")
 Check 'keeps 1080p and the English surround sound' ($p.streams[0].height -eq 1080 -and $p.streams[1].channels -eq 6 -and $p.streams[1].tags.language -eq 'eng' -and $p.streams.Count -eq 2)
 $big = (Get-Item -LiteralPath (Join-Path $season 'Show S02E01.mp4')).Length; $small = (Get-Item -LiteralPath (Join-Path $two 'Show S02E01.mp4')).Length
 Check "shrinks the oversized one ($big to $small)" ($small -lt $big * 0.85)
+$sizes = foreach ($n in 'Long S02E07', 'Tight S02E08') { (Get-Item -LiteralPath (Join-Path $season "$n.mkv")).Length; (Get-Item -LiteralPath (Join-Path $two "$n.mp4")).Length }
+Check "shrinks an ordinary file that has room ($($sizes[0]) to $($sizes[1]))" ($sizes[1] -lt $sizes[0] * 0.85)
+Check 'only copies one that has no room' ($said -match 'Tight S02E08.mkv: .*copied, no quality lost; could not')
 Check 'brings 4K down to 1080p' ((Probe (Join-Path $two 'Big S02E02.mp4')).streams[0].height -eq 1080)
 Check 'takes the lines out of the recording' ((Probe (Join-Path $two 'Tape S02E04.mp4')).streams[0].field_order -in $null, 'progressive')
 & node (Join-Path $here 'accepted.ts') @($made.FullName) | Out-Host

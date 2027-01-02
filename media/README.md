@@ -62,7 +62,7 @@ MP4 files with ordinary (8-bit) H.264 video and AAC sound. Anything else is turn
 A small program in `uploader` that gets videos ready for the website. Open **Matinee Uploader.cmd** and choose a folder, or drop files on it. The finished MP4s go in a **Ready to upload** folder beside the originals, which are never changed. You then add them on the website.
 
 - Videos that are already H.264 are moved into an MP4 in seconds with no quality lost. Anything else is converted.
-- Large files are compressed, and each result is scored against the original. A compressed copy is only kept in place of a lossless one if it scores at least 93 out of 100 and is at least 15% smaller.
+- It tests short pieces of each video, and compresses the whole video if that looks worthwhile. Each result is scored against the original. A compressed copy is only kept in place of a lossless one if it scores at least 93 out of 100 and is at least 15% smaller.
 - The picture size stays the same, except that anything above 1080p comes down to 1080p.
 - It keeps one soundtrack, English if there is one, and leaves subtitles out, because the library doesn't show them.
 - H.265 files can come out bigger, because H.264 needs more space for the same picture.

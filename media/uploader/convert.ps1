@@ -9,6 +9,7 @@ $Version = '8.0'
 $Hash = '647e467caf82b9fa200a562769b5ff4d736aaf725804ed2c64ea9752106fa569'
 $Videos = '.mkv', '.mp4', '.m4v', '.mov', '.avi', '.webm', '.ts', '.m2ts', '.mts', '.mpg', '.mpeg', '.wmv', '.flv', '.mpv', '.vob', '.ogv', '.3gp'
 $OutName = 'Ready to upload'
+$Qualities = 23, 20, 17  # x264 settings to try in turn: lower is better quality and a bigger file
 $Good = 93       # VMAF picture score out of 100 that a compressed video has to reach
 $Worthwhile = 0.85  # a file that could be copied is only kept compressed if it is at least 15% smaller
 
@@ -73,6 +74,20 @@ function Get-Score($made, $original, $index, $filter) {
     } finally { Pop-Location; Remove-Item -Recurse -Force -LiteralPath $work }
 }
 
+# Compresses five short pieces to estimate the finished size as a share of the original. Takes seconds instead of a full attempt.
+function Get-Share($file, $info, $sound) {
+    if ($info.Seconds -lt 90) { return 0 }
+    $piece = [IO.Path]::GetTempFileName(); $bytes = 0
+    try {
+        foreach ($at in 0.1, 0.3, 0.5, 0.7, 0.9) {
+            $start = ($info.Seconds * $at).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
+            if (-not (Invoke-Ffmpeg (@('-ss', $start, '-t', '8', '-i', $file, '-map', "0:$($info.Video.index)") + $sound + @('-c:v', 'libx264', '-preset', 'medium', '-crf', $Qualities[0], '-sn', '-dn', '-map_chapters', '-1', '-f', 'mp4', $piece)))) { return 0 }
+            $bytes += (Get-Item -LiteralPath $piece).Length
+        }
+    } finally { Remove-Item -LiteralPath $piece }
+    $bytes / 40 * $info.Seconds / (Get-Item -LiteralPath $file).Length
+}
+
 function Convert-One($file, $target) {
     $info = Get-Info $file
     if (-not ($info.Seconds -gt 0)) { throw 'its length could not be read, so it may be damaged' }
@@ -81,9 +96,7 @@ function Convert-One($file, $target) {
     $interlaced = $v.field_order -and $v.field_order -notin 'progressive', 'unknown'
     $tooBig = $v.width -gt 1920 -or $v.height -gt 1080
     $copyable = $v.codec_name -eq 'h264' -and $v.pix_fmt -in 'yuv420p', 'yuvj420p' -and $v.profile -in 'Constrained Baseline', 'Baseline', 'Main', 'High' -and -not $interlaced -and -not $tooBig
-    # Above this many bits a second there is usually room to shrink without it showing.
-    $roomy = if ($v.height -gt 720) { 5e6 } elseif ($v.height -gt 576) { 3e6 } else { 1.8e6 }
-    $shrink = -not $copyable -or ($before * 8 / $info.Seconds) -gt $roomy
+    $shrink = -not $copyable
 
     $sound = @('-an')
     if ($a) {
@@ -104,7 +117,12 @@ function Convert-One($file, $target) {
         if ($copyable) {
             Say '  Moving it into an MP4 (no quality lost)'
             if ((Invoke-Ffmpeg ($in + @('-c:v', 'copy') + $out + $copied)) -and (Test-Output $copied $info)) { $keep = $copied; $how = 'copied, no quality lost' }
-            else { $shrink = $true }
+            if (-not $keep) { $shrink = $true }
+            else {
+                Say '  Testing short pieces to see if it can be made smaller'
+                $share = Get-Share $file $info $sound
+                if ($share -le $Worthwhile) { $shrink = $true }
+            }
         }
         if ($shrink) {
             $filters = @()
@@ -112,8 +130,8 @@ function Convert-One($file, $target) {
             if ($tooBig) { $filters += "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" }
             else { $filters += 'crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' }
             $filter = $filters -join ','
-            foreach ($crf in 20, 17) {
-                Say $(if ($crf -eq 20) { '  Compressing (this is the slow part)' } else { '  Trying again at a higher quality' })
+            foreach ($crf in $Qualities) {
+                Say $(if ($crf -eq $Qualities[0]) { '  Compressing (this is the slow part)' } else { '  Trying again at a higher quality' })
                 if (-not (Invoke-Ffmpeg ($in + @('-vf', "$filter,format=yuv420p", '-c:v', 'libx264', '-preset', 'medium', '-crf', $crf, '-profile:v', 'high') + $out + $small)) -or -not (Test-Output $small $info)) {
                     if ($keep) { break }
                     throw 'it could not be converted'
@@ -123,12 +141,13 @@ function Convert-One($file, $target) {
                 Say '  Checking the picture against the original'
                 $score = Get-Score $small $file $v.index $filter
                 if ($null -ne $score -and $score -ge $Good) { $keep = $small; $how = 'picture score {0:N0} out of 100' -f $score; break }
-                if ($crf -eq 17 -and -not $keep) {
+                if ($crf -eq $Qualities[-1] -and -not $keep) {
                     $keep = $small
                     $how = if ($null -eq $score) { 'picture could not be scored, please check it' } else { 'picture score only {0:N0} out of 100, please check it' -f $score }
                 }
             }
         }
+        if ($keep -eq $copied) { $how += '; could not be made much smaller without it showing' }
         Move-Item -LiteralPath $keep -Destination $target
     } finally { foreach ($f in $copied, $small) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } } }
     [pscustomobject]@{ Before = $before; After = (Get-Item -LiteralPath $target).Length; Note = (@($how) + $notes) -join '; ' }
