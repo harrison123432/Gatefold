@@ -83,6 +83,7 @@ The first run downloads [FFmpeg](https://ffmpeg.org), about 106 MB.
 | `shared` | Rules used on both sides: file names, Continue watching, the MP4 check. |
 | `web`, `public` | The website. |
 | `migrations` | The database's tables. |
+| `windows` | `Matinee.exe`: the website in its own window. Build it with `dotnet build windows -c Release -p:Address=<your address>`, or leave the address out and it asks the first time. |
 | `uploader` | The Windows program that converts and compresses videos. |
 | `appletv` | The Apple TV app. `project.rb` rebuilds its Xcode project after files are added. |
 

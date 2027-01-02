@@ -1,0 +1,42 @@
+name: Matinee for Windows
+on:
+  push:
+    paths: ['media/windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node media/appletv/seed.mjs videos "$RUNNER_TEMP/videos"
+      - uses: actions/upload-artifact@v4
+        with: { name: test-videos, path: '${{ runner.temp }}/videos', retention-days: 1 }
+  app:
+    needs: videos
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash, working-directory: media } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: media/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: test-videos, path: '${{ runner.temp }}/videos' }
+      - run: dotnet build windows -c Release
+      - run: npm ci && npm install --no-save playwright-core && npm run build
+      - name: Use Matinee.exe on its own
+        run: |
+          T=$(cygpath -m "$RUNNER_TEMP"); mkdir -p "$T/alone" "$T/pictures"
+          cp windows/bin/Release/Matinee.exe "$T/alone/"
+          node appletv/seed.mjs start "$T/url" "$T/videos" > "$T/server.log" 2>&1 &
+          for i in $(seq 90); do [ -f "$T/url" ] && break; sleep 1; done
+          [ -f "$T/url" ] || { cat "$T/server.log"; exit 1; }
+          node windows/test.mjs "$T/alone/Matinee.exe" "$(cat "$T/url")" "$T/pictures"
+      - uses: actions/upload-artifact@v4
+        with: { name: Matinee-Windows, path: media/windows/bin/Release/Matinee.exe }
