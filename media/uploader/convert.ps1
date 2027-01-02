@@ -1,6 +1,6 @@
 # Matinee Uploader: turns videos into MP4s that the Matinee library accepts. Originals are never changed.
 # Keep this file plain ASCII: Windows PowerShell 5.1 misreads anything else.
-param([switch]$Quiet, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)
+param([switch]$Quiet, [switch]$Smaller, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
@@ -8,7 +8,7 @@ $ProgressPreference = 'SilentlyContinue'
 $Version = '8.0'
 $Hash = '647e467caf82b9fa200a562769b5ff4d736aaf725804ed2c64ea9752106fa569'
 $Videos = '.mkv', '.mp4', '.m4v', '.mov', '.avi', '.webm', '.ts', '.m2ts', '.mts', '.mpg', '.mpeg', '.wmv', '.flv', '.mpv', '.vob', '.ogv', '.3gp'
-$OutName = 'Ready to upload'
+$OutNames = 'Ready to upload', 'Ready to upload 720p'
 $Qualities = 23, 20, 17  # x264 settings to try in turn: lower is better quality and a bigger file
 $Good = 93       # VMAF picture score out of 100 that a compressed video has to reach
 $Worthwhile = 0.85  # a file that could be copied is only kept compressed if it is at least 15% smaller
@@ -94,7 +94,7 @@ function Convert-One($file, $target) {
     $v = $info.Video; $a = $info.Audio; $notes = @()
     $before = (Get-Item -LiteralPath $file).Length
     $interlaced = $v.field_order -and $v.field_order -notin 'progressive', 'unknown'
-    $tooBig = $v.width -gt 1920 -or $v.height -gt 1080
+    $tooBig = $v.width -gt $maxWidth -or $v.height -gt $maxHeight
     $copyable = $v.codec_name -eq 'h264' -and $v.pix_fmt -in 'yuv420p', 'yuvj420p' -and $v.profile -in 'Constrained Baseline', 'Baseline', 'Main', 'High' -and -not $interlaced -and -not $tooBig
     $shrink = -not $copyable
 
@@ -106,6 +106,7 @@ function Convert-One($file, $target) {
         else { $sound += '-c:a', 'aac', '-b:a', '192k' }
     }
     if ($info.Sounds -gt 1) { $notes += "kept 1 of $($info.Sounds) soundtracks" + $(if ($a.tags.language) { " ($($a.tags.language))" }) }
+    if ($tooBig) { $notes += "made smaller, from $($v.width)x$($v.height)" }
     if ($info.Subtitles) { $notes += 'subtitles left out' }
     if ($v.color_transfer -in 'smpte2084', 'arib-std-b67') { $notes += 'this was HDR, so colours may look pale' }
 
@@ -127,7 +128,7 @@ function Convert-One($file, $target) {
         if ($shrink) {
             $filters = @()
             if ($interlaced) { $filters += 'bwdif=mode=send_frame' }
-            if ($tooBig) { $filters += "scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" }
+            if ($tooBig) { $filters += "scale=w='min($maxWidth,iw)':h='min($maxHeight,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2" }
             else { $filters += 'crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0' }
             $filter = $filters -join ','
             foreach ($crf in $Qualities) {
@@ -167,12 +168,21 @@ try {
         $Paths = @($pick.SelectedPath)
     }
 
+    if (-not $Quiet -and -not $Smaller) {
+        Say "`nWhat picture size do you want?" White
+        Say "  1 = Keep it the same (up to 1080p)`n  2 = 720p: smaller files, slightly less sharp"
+        do { $answer = (Read-Host 'Type 1 or 2, then press Enter').Trim() } until ($answer -in '1', '2')
+        $Smaller = $answer -eq '2'
+    }
+    if ($Smaller) { $maxWidth = 1280; $maxHeight = 720 } else { $maxWidth = 1920; $maxHeight = 1080 }
+    $OutName = $OutNames[[int][bool]$Smaller]
+
     $jobs = @(); $missing = 0
     foreach ($path in $Paths) {
         if (-not (Test-Path -LiteralPath $path)) { $missing++; Say "Could not find $path. If its name has an & in it, open Matinee Uploader without dropping anything and choose the folder instead." Yellow; continue }
         $item = Get-Item -LiteralPath $path
         $root = if ($item.PSIsContainer) { $item.FullName.TrimEnd('\', '/') } else { $item.DirectoryName.TrimEnd('\', '/') }
-        $found = if ($item.PSIsContainer) { Get-ChildItem -LiteralPath $item.FullName -Recurse -File | Where-Object { $_.DirectoryName -split '[\\/]' -notcontains $OutName } } else { $item }
+        $found = if ($item.PSIsContainer) { Get-ChildItem -LiteralPath $item.FullName -Recurse -File | Where-Object { -not ($_.DirectoryName -split '[\\/]' | Where-Object { $OutNames -contains $_ }) } } else { $item }
         foreach ($f in @($found | Where-Object { $Videos -contains $_.Extension } | Sort-Object FullName)) {
             $folder = Join-Path $root $OutName
             $inside = $f.DirectoryName.Substring([math]::Min($root.Length, $f.DirectoryName.Length)).TrimStart('\', '/')

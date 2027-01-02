@@ -63,7 +63,7 @@ A small program in `uploader` that gets videos ready for the website. Open **Mat
 
 - Videos that are already H.264 are moved into an MP4 in seconds with no quality lost. Anything else is converted.
 - It tests short pieces of each video, and compresses the whole video if that looks worthwhile. Each result is scored against the original. A compressed copy is only kept in place of a lossless one if it scores at least 93 out of 100 and is at least 15% smaller.
-- The picture size stays the same, except that anything above 1080p comes down to 1080p.
+- You choose the picture size when it starts: the same as the original (up to 1080p), or 720p for smaller files. 720p videos go in **Ready to upload 720p**. Their score is for the compression, and doesn't count the detail lost by going down to 720p.
 - It keeps one soundtrack, English if there is one, and leaves subtitles out, because the library doesn't show them.
 - H.265 files can come out bigger, because H.264 needs more space for the same picture.
 

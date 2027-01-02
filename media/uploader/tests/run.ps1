@@ -71,5 +71,14 @@ $times = ($made | ForEach-Object { $_.LastWriteTimeUtc.Ticks }) -join ','
 Remove-Item -LiteralPath (Join-Path $season 'Broken S02E05.mkv')
 Run $show
 Check 'a second run skips finished ones and does not convert its own output' ($code -eq 0 -and ((Get-ChildItem -LiteralPath $out -Recurse -File | ForEach-Object { $_.LastWriteTimeUtc.Ticks }) -join ',') -eq $times)
+Run -Smaller $show
+$small = Join-Path $show 'Ready to upload 720p'
+$p = Probe (Join-Path $small "$cafe.mp4")
+Check '720p makes a 1080p video 1280x720 and keeps its sound' ($p.streams[0].width -eq 1280 -and $p.streams[0].height -eq 720 -and $p.streams[1].channels -eq 6)
+Check '720p leaves smaller videos the same size' ((Probe (Join-Path $small 'Show S01E01.mp4')).streams[0].height -eq 480)
+Check '720p goes in its own folder and ignores finished videos' (@(Get-ChildItem -LiteralPath $small -Recurse -File).Count -eq 9 -and @(Get-ChildItem -LiteralPath $out -Recurse -File).Count -eq 10)
+Check '720p pictures score well' ($said -notmatch 'please check')
+& node (Join-Path $here 'accepted.ts') @(Get-ChildItem -LiteralPath $small -Recurse -File | ForEach-Object FullName) | Out-Host
+Check 'the library accepts the 720p ones' ($LASTEXITCODE -eq 0)
 Remove-Item -Recurse -Force -LiteralPath $Work
 exit $bad
