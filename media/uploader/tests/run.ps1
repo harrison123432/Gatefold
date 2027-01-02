@@ -14,7 +14,7 @@ $ff = Join-Path $bin 'ffmpeg'  # called directly: a PowerShell function would sp
 $quiet = '-v', 'error', '-nostdin', '-y'
 function Probe($f) { & (Join-Path $bin 'ffprobe') -v error -of json -show_streams -show_format $f | Out-String | ConvertFrom-Json }
 function Packets($f, $s) { & (Join-Path $bin 'ffmpeg') -v error -i $f -map $s -c copy -f md5 - }
-function Run { & $Shell -NoProfile -ExecutionPolicy Bypass -File $convert -Quiet @args | Out-Host; $script:code = $LASTEXITCODE }
+function Run { & $Shell -NoProfile -ExecutionPolicy Bypass -File $convert -Quiet @args | Tee-Object -Variable said | Out-Host; $script:code = $LASTEXITCODE; $script:said = $said -join "`n" }
 
 # The first run only fetches FFmpeg: a text file holds no videos.
 Set-Content -LiteralPath (Join-Path $Work 'notes.txt') 'x'
@@ -44,6 +44,7 @@ $originals = (& $hashes) -join ','
 Run $show
 $out = Join-Path $show 'Ready to upload'; $two = Join-Path $out 'Season 2'
 Check 'reports the broken file' ($code -eq 1 -and -not (Test-Path -LiteralPath (Join-Path $two 'Broken S02E05.mp4')))
+Check 'scores every picture as a good match' ($said -match 'picture score' -and $said -notmatch 'please check')
 Check 'leaves the originals alone' (((& $hashes) -join ',') -eq $originals)
 Check 'leaves nothing half-finished' (-not (Get-ChildItem -LiteralPath $out -Recurse -Filter '*.part'))
 $made = @(Get-ChildItem -LiteralPath $out -Recurse -File)

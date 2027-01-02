@@ -66,7 +66,8 @@ function Get-Score($made, $original, $index, $filter) {
     Push-Location -LiteralPath $work
     try {
         $same = 'format=yuv420p,settb=AVTB,setpts=PTS-STARTPTS'
-        $graph = "[0:v:0]$same[a];[1:$index]$filter,$same[b];[a][b]libvmaf=log_fmt=json:log_path=score.json:n_subsample=5:n_threads=$([Environment]::ProcessorCount)"
+        # MKV rounds frame times to the millisecond, so the new video runs 5 ms late here to be sure of meeting the same frame.
+        $graph = "[0:v:0]$same+5000[a];[1:$index]$filter,$same[b];[a][b]libvmaf=log_fmt=json:log_path=score.json:n_subsample=5:n_threads=$([Environment]::ProcessorCount)"
         if (-not (Invoke-Ffmpeg @('-i', $made, '-i', $original, '-filter_complex', $graph, '-an', '-f', 'null', '-'))) { return $null }
         [double](Get-Content -Raw score.json | ConvertFrom-Json).pooled_metrics.vmaf.mean
     } finally { Pop-Location; Remove-Item -Recurse -Force -LiteralPath $work }
