@@ -18,14 +18,16 @@ const picture = (name) => execFileSync('powershell.exe', ['-NoProfile', '-Comman
 
 async function open() {
   const app = spawn(exe, [], { env: { ...env, MATINEE_ADDRESS: address } });
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 30; i++) {
     await wait(500); assert.equal(app.exitCode, null, 'the app stayed open');
-    const browser = await chromium.connectOverCDP('http://127.0.0.1:9333').catch(() => null);
+    const browser = await chromium.connectOverCDP('http://127.0.0.1:9333', { timeout: 5000 }).catch((e) => { if (i === 20) console.log(e.message); return null; });
     const page = browser?.contexts()[0]?.pages().find((p) => p.url().startsWith(address));
     if (page) return { app, browser, page };
     await browser?.close();
   }
-  throw new Error('the library never opened');
+  picture('0-never-opened');
+  const seen = await fetch('http://127.0.0.1:9333/json').then((r) => r.text(), (e) => `${e} ${e.cause}`);
+  throw new Error(`the library never opened. WebView2 says: ${seen}`);
 }
 async function shut({ app, browser }) {
   const gone = once(app, 'exit');
