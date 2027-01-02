@@ -116,7 +116,9 @@ sealed class Player : Form
             var bytes = Program.Inside("WebView2Loader.dll");
             if (!File.Exists(loader) || !File.ReadAllBytes(loader).SequenceEqual(bytes)) File.WriteAllBytes(loader, bytes);
             CoreWebView2Environment.SetLoaderDllFolderPath(Program.Folder);
-            await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser")));
+            // For test.mjs only, and only with a library on this computer.
+            var options = new CoreWebView2EnvironmentOptions(home.IsLoopback ? Environment.GetEnvironmentVariable("MATINEE_TEST_ARGUMENTS") : null);
+            await web.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null, Path.Combine(Program.Folder, "Browser"), options));
         }
         catch (WebView2RuntimeNotFoundException)
         {

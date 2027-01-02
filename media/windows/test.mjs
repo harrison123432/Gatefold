@@ -8,7 +8,7 @@ import { chromium } from 'playwright-core';
 const [exe, address, pictures] = process.argv.slice(2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const step = (s) => console.log(`ok   ${s}`);
-const env = { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9333' };
+const env = { ...process.env, MATINEE_TEST_ARGUMENTS: '--remote-debugging-port=9333' };
 const picture = (name) => execFileSync('powershell.exe', ['-NoProfile', '-Command', `
   Add-Type -AssemblyName System.Windows.Forms, System.Drawing
   $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $full = New-Object Drawing.Bitmap $b.Width, $b.Height
